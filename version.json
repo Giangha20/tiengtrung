@@ -1,7 +1,7 @@
 {
-  "version": "2.4.1",
-  "build": "gh_v61_20261128",
-  "timestamp": 1732775400000,
-  "title": "Bản cập nhật v2.4.1",
-  "notes": "Tích hợp toàn diện Chữ Hán vào Bảng chữ cái tiếng Trung (A-Z), bổ sung Chữ Hán tiêu biểu cỡ lớn, âm Hán Việt, nút tập viết nét và Tab Tra cứu Chữ Hán A-Z."
+  "version": "2.4.2",
+  "build": "gh_v62_20261205",
+  "timestamp": 1764937500000,
+  "title": "Bản cập nhật v2.4.2",
+  "notes": "Xóa bỏ màn hình video intro khi khởi động giúp vào thẳng giao diện học tập nhanh hơn và giảm dung lượng ứng dụng."
 }

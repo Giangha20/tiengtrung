@@ -1,4 +1,4 @@
-const CACHE = 'gh-hsk-shell-v80';
+const CACHE = 'gh-hsk-shell-v81';
 const ASSETS = [
   './',
   './index.html',
@@ -28,8 +28,6 @@ const ASSETS = [
   './pinyin_chart.js',
   './ios-layout.css',
   './ios_nav.js',
-  './intro.css',
-  './intro.js',
   './translation.js',
   './translation_data.js',
   './writing.css',
@@ -64,7 +62,7 @@ self.addEventListener('activate', e => {
 
 // Network-First strategy: Always fetch fresh code online, fallback to cache when offline
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || new URL(e.request.url).pathname.startsWith('/api/') || e.request.url.includes('.mp4')) return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || new URL(e.request.url).pathname.startsWith('/api/')) return;
 
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
