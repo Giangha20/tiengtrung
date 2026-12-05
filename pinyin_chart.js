@@ -489,6 +489,7 @@
       { letter: "üe", hero: { zh: "月", py: "yuè", hv: "Nguyệt", vi: "Mặt trăng" }, type: "Vận mẫu kép", read: "Đọc như 'uy-ê'", tip: "Bắt đầu từ âm 'ü' tròn môi rồi lướt sang âm 'ê'.", sound: "yuē", example: { zh: "月", pinyin: "yuè", vi: "Mặt trăng / tháng" } },
       { letter: "er", hero: { zh: "二", py: "èr", hv: "Nhị", vi: "Số 2" }, type: "Vận mẫu đặc biệt", read: "Đọc như 'ơ' kết hợp uốn cong đầu lưỡi", tip: "Phát âm 'e' đồng thời cuộn đầu lưỡi lên ngạc cứng.", sound: "ēr", example: { zh: "二", pinyin: "èr", vi: "Số 2" } },
       { letter: "ia", hero: { zh: "家", py: "jiā", hv: "Gia", vi: "Nhà cửa" }, type: "Vận mẫu kép", read: "Đọc như 'ia' trong tiếng Việt", tip: "Bắt đầu từ âm 'i' rồi mở rộng miệng sang 'a'.", sound: "yā", example: { zh: "家", pinyin: "jiā", vi: "Nhà" } },
+      { letter: "iao", hero: { zh: "小", py: "xiǎo", hv: "Tiểu", vi: "Nhỏ bé" }, type: "Vận mẫu kép", read: "Đọc như 'i-ao' trong tiếng Việt", tip: "Bắt đầu từ âm 'i', mở rộng sang 'a' rồi thu tròn môi ở 'o'.", sound: "yāo", example: { zh: "笑", pinyin: "xiào", vi: "Cười" } },
       { letter: "ua", hero: { zh: "花", py: "huā", hv: "Hoa", vi: "Bông hoa" }, type: "Vận mẫu kép", read: "Đọc như 'oa' trong tiếng Việt", tip: "Bắt đầu từ âm 'u' tròn môi rồi mở rộng miệng sang 'a'.", sound: "wā", example: { zh: "花", pinyin: "huā", vi: "Hoa" } },
       { letter: "uo", hero: { zh: "桌", py: "zhuō", hv: "Trác", vi: "Cái bàn" }, type: "Vận mẫu kép", read: "Đọc như 'ua' hoặc 'u-ô'", tip: "Bắt đầu từ âm 'u' tròn môi rồi lướt sang 'o'.", sound: "wō", example: { zh: "桌", pinyin: "zhuō", vi: "Bàn" } },
       { letter: "uai", hero: { zh: "快", py: "kuài", hv: "Khoái", vi: "Nhanh chóng" }, type: "Vận mẫu kép", read: "Đọc như 'oai' trong tiếng Việt", tip: "Bắt đầu từ 'u' lướt nhanh sang 'a' và kết thúc ở 'i'.", sound: "wāi", example: { zh: "快", pinyin: "kuài", vi: "Nhanh" } },
@@ -710,6 +711,10 @@
     }
 
     renderCurrentTab();
+  }
+
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   // Render base page skeleton
@@ -959,12 +964,12 @@
 
       <div class="py-hanzi-explorer-results">
         <div class="py-explorer-header">
-          <h4>${PY.searchQuery ? `Kết quả tìm kiếm cho: "${PY.searchQuery}" (${hanziList.length})` : `Các chữ Hán vần "${PY.selectedHanziLetter}" (${hanziList.length} chữ)`}</h4>
+          <h4>${PY.searchQuery ? `Kết quả tìm kiếm cho: "${escHtml(PY.searchQuery)}" (${hanziList.length})` : `Các chữ Hán vần "${escHtml(PY.selectedHanziLetter)}" (${hanziList.length} chữ)`}</h4>
         </div>
 
         <div class="py-hanzi-full-grid">
           ${hanziList.length === 0 ? `
-            <div class="py-no-results">Không tìm thấy chữ Hán nào phù hợp với từ khóa "${PY.searchQuery}".</div>
+            <div class="py-no-results">Không tìm thấy chữ Hán nào phù hợp với từ khóa "${escHtml(PY.searchQuery)}".</div>
           ` : hanziList.map(h => `
             <div class="py-hanzi-card" data-sound="${h.zh}">
               <div class="py-hz-card-top">
@@ -1095,7 +1100,7 @@
       <div class="py-section-intro">
         <div class="py-section-badge">VẬN MẪU (韵母 - YUNMU)</div>
         <h3>36 Nguyên âm và vần chuẩn tiếng Hán kèm Chữ Hán mẫu</h3>
-        <p>Bao gồm 6 nguyên âm đơn cốt lõi, 13 nguyên âm kép và 17 nguyên âm mũi (mũi trước -n và mũi sau -ng).</p>
+        <p>Bao gồm 6 nguyên âm đơn cốt lõi, 14 nguyên âm kép và 16 nguyên âm mũi (mũi trước -n và mũi sau -ng).</p>
       </div>
 
       ${Object.keys(types).map(tp => `
@@ -1315,7 +1320,7 @@
       <!-- Radicals Grid -->
       <div class="py-radicals-grid">
         ${filteredRadicals.length === 0 ? `
-          <div class="py-no-results">Không tìm thấy bộ thủ phù hợp với từ khóa "${PY.searchQuery}".</div>
+          <div class="py-no-results">Không tìm thấy bộ thủ phù hợp với từ khóa "${escHtml(PY.searchQuery)}".</div>
         ` : filteredRadicals.map(r => `
           <div class="py-radical-card" data-sound="${r.char}">
             <div class="py-radical-top">
@@ -1424,6 +1429,7 @@
 
       // Auto play audio once
       setTimeout(() => {
+        if (!document.getElementById('pinyin-mode')?.classList.contains('active')) return;
         playSound(correct.sound || (correct.example ? correct.example.zh : correct.letter));
       }, 200);
 

@@ -5,7 +5,7 @@
  */
 (() => {
   const BUILD_KEY = 'gh_app_build';
-  const CURRENT_BUILD = 'gh_v62_20261205';
+  const CURRENT_BUILD = 'gh_v63_20261205';
   const VERSION_URL = './version.json';
 
   function isNativePlatform() {
@@ -105,8 +105,12 @@
       if (!data || !data.build) return;
       window.GH_REMOTE_BUILD = data.build;
 
-      const localBuild = localStorage.getItem(BUILD_KEY);
-      const isNew = !localBuild || localBuild !== data.build;
+      const storedBuild = localStorage.getItem(BUILD_KEY);
+      if (!storedBuild) {
+        try { localStorage.setItem(BUILD_KEY, CURRENT_BUILD); } catch(e) {}
+      }
+      const localBuild = storedBuild || CURRENT_BUILD;
+      const isNew = localBuild !== data.build && data.build !== CURRENT_BUILD;
 
       if (!isNew) {
         if (manual && window.GH?.utils?.toast) window.GH.utils.toast('Bạn đang sử dụng phiên bản mới nhất! ✓', 'success');

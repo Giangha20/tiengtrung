@@ -72,8 +72,10 @@
         var isNativeApp = isCap || isCapOrigin || isStandalone;
 
         if (!isNativeApp) {
-          var GH_CURRENT_BUILD = 'gh_v62_20261205';
-          if (localStorage.getItem('gh_app_build') !== GH_CURRENT_BUILD) {
+          var GH_CURRENT_BUILD = 'gh_v63_20261205';
+          var prevBuild = localStorage.getItem('gh_app_build');
+          var hasSwController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
+          if ((prevBuild && prevBuild !== GH_CURRENT_BUILD) || (!prevBuild && hasSwController)) {
             if ('caches' in window) {
               caches.keys().then(function(keys) {
                 return Promise.all(keys.map(function(k) { return caches.delete(k); }));
@@ -93,6 +95,8 @@
             } else {
               localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
             }
+          } else if (!prevBuild) {
+            localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
           }
         }
       })();
@@ -116,7 +120,7 @@
     <link rel="stylesheet" href="./enhancements.css?v=50">
     <link rel="stylesheet" href="./premium_plus.css?v=3">
     <link rel="stylesheet" href="./translation.css?v=2">
-    <link rel="stylesheet" href="./pinyin_chart.css?v=3">
+    <link rel="stylesheet" href="./pinyin_chart.css?v=4">
     <link rel="stylesheet" href="./writing.css?v=5">
     <link rel="stylesheet" href="./ios-layout.css?v=1">
     <link rel="stylesheet" href="./game/game.css?v=2">
@@ -470,7 +474,7 @@
         </main>
     </div>
 
-    <script src="hsk6.js?v=6"></script>
+    <script src="hsk6.js?v=7"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
@@ -478,30 +482,31 @@
     <script src="./auth.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.18.2/dist/index.js"></script>
     <script src="./utils.js?v=7"></script>
-    <script src="./streak.js?v=4"></script>
+    <script src="./streak.js?v=5"></script>
     <script src="./vocab_images.js?v=5"></script>
-    <script src="./progress.js?v=4"></script>
-    <script src="script.js?v=42"></script>
+    <script src="./progress.js?v=5"></script>
+    <script src="script.js?v=43"></script>
     <script src="./favorites.js?v=4"></script>
-    <script src="./flashcard.js?v=36"></script>
+    <script src="./flashcard.js?v=37"></script>
     <script src="./statistics.js?v=4"></script>
     <script src="./settings.js?v=20"></script>
-    <script src="./app.js?v=6"></script>
-    <script src="./enhancements.js?v=23"></script>
-    <script src="./learning_plus.js?v=20"></script>
+    <script src="./app.js?v=7"></script>
+    <script src="./enhancements.js?v=24"></script>
+    <script src="./learning_plus.js?v=21"></script>
     <script src="./nav_menu.js?v=20"></script>
-    <script src="./premium_plus.js?v=4"></script>
+    <script src="./premium_plus.js?v=5"></script>
     <script src="./translation_data.js?v=3"></script>
-    <script src="./translation.js?v=3"></script>
-    <script src="./pinyin_chart.js?v=3"></script>
+    <script src="./translation.js?v=4"></script>
+    <script src="./pinyin_chart.js?v=4"></script>
     <script src="./hanzi-writer.min.js"></script>
     <script src="./radicals_data.js?v=2"></script>
-    <script src="./writing.js?v=7"></script>
+    <script src="./writing.js?v=8"></script>
     <script src="./game/panda_sfx.js?v=2"></script>
     <script src="./game/panda_art.js?v=2"></script>
-    <script src="./game/pinyin_game.js?v=2"></script>
-    <script src="./game/writing_game.js?v=2"></script>
+    <script src="./game/pinyin_game.js?v=3"></script>
+    <script src="./game/writing_game.js?v=3"></script>
     <script src="./game/game_hub.js?v=2"></script>
+    <script src="./updater.js?v=2"></script>
     <script>
   window.GH_forceUpdateApp = function() {
     if ('caches' in window) {
@@ -527,15 +532,16 @@
 
   if ("serviceWorker" in navigator) {
     let refreshing = false;
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshing) {
+      if (hadController && !refreshing) {
         refreshing = true;
         window.location.reload();
       }
     });
 
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js?v=46").then(reg => {
+      navigator.serviceWorker.register("./sw.js?v=47").then(reg => {
         try { reg.update(); } catch(e) {}
       }).catch(console.warn);
     });

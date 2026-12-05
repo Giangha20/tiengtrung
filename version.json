@@ -1,7 +1,7 @@
 {
-  "version": "2.4.2",
-  "build": "gh_v62_20261205",
-  "timestamp": 1764937500000,
-  "title": "Bản cập nhật v2.4.2",
-  "notes": "Xóa bỏ màn hình video intro khi khởi động giúp vào thẳng giao diện học tập nhanh hơn và giảm dung lượng ứng dụng."
+  "version": "2.4.3",
+  "build": "gh_v63_20261205",
+  "timestamp": 1764943800000,
+  "title": "Bản cập nhật v2.4.3",
+  "notes": "Sửa lỗi gõ Pinyin/Hán tự cho 哪儿 và âm ü/nhi hóa, khắc phục lỗi điều hướng, gợi ý viết nét Hán tự, Bảng chữ cái Pinyin CSS/vận mẫu iao, đồng bộ tiến trình và tối ưu khởi động."
 }

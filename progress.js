@@ -54,11 +54,16 @@
           lastStudy: Math.max(cloud.stats?.lastStudy || 0, state.stats?.lastStudy || 0) || null
         };
 
+        const k = periodKeys();
+        const cloudWk = cloud.leaderboard?.weekKey === k.weekKey ? Number(cloud.leaderboard?.weeklyXp || 0) : 0;
+        const localWk = state.leaderboard?.weekKey === k.weekKey ? Number(state.leaderboard?.weeklyXp || 0) : 0;
+        const cloudMo = cloud.leaderboard?.monthKey === k.monthKey ? Number(cloud.leaderboard?.monthlyXp || 0) : 0;
+        const localMo = state.leaderboard?.monthKey === k.monthKey ? Number(state.leaderboard?.monthlyXp || 0) : 0;
         const leaderboard = {
-          weekKey: cloud.leaderboard?.weekKey || state.leaderboard?.weekKey,
-          weeklyXp: Math.max(cloud.leaderboard?.weeklyXp || 0, state.leaderboard?.weeklyXp || 0),
-          monthKey: cloud.leaderboard?.monthKey || state.leaderboard?.monthKey,
-          monthlyXp: Math.max(cloud.leaderboard?.monthlyXp || 0, state.leaderboard?.monthlyXp || 0)
+          weekKey: k.weekKey,
+          weeklyXp: Math.max(cloudWk, localWk),
+          monthKey: k.monthKey,
+          monthlyXp: Math.max(cloudMo, localMo)
         };
 
         state = {

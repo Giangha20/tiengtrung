@@ -38,53 +38,127 @@
    * Handles: tone marks, spaces, hyphens, tone numbers, uppercase
    * e.g. "píngguǒ" -> "pingguo", "nǐ hǎo" -> "nihao", "ni3 hao3" -> "nihao"
    */
+  const POS_PAREN_RE = /^(?:动词|名词|形容词|副词|代词|量词|介词|连词|助词|叹词|拟声词|数词|后缀|前缀|词组|dongci|mingci|xingrongci|fuci|daici|liangci|jieci|lianci|zhuci|tanci|nishengci|shuci)$/;
+
   function cleanPinyin(str) {
     return String(str || '')
       .toLowerCase()
+      .replace(/[üǖǘǚǜ]/g, 'v')
+      .replace(/u:/g, 'v')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '') // remove tone diacritics
-      .replace(/ü/g, 'v')
       .replace(/[0-9]/g, '')           // remove tone numbers
-      .replace(/[\s\-_'"]/g, '')       // remove spaces, hyphens, apostrophes
+      .replace(/[\s\-_'’".,!?()（）]/g, '') // remove spaces, hyphens, apostrophes
       .replace(/[^a-z]/g, '');
+  }
+
+  function addPinyinPieces(rawPiece, wordHint, outSet) {
+    const piece = String(rawPiece || '').trim();
+    if (!piece) return;
+    const cleanV = cleanPinyin(piece);
+    if (!cleanV) return;
+    outSet.add(cleanV);
+
+    const candidates = [cleanV];
+    if (/[üǖǘǚǜ]|u:/i.test(piece)) {
+      const cleanU = cleanPinyin(piece.replace(/[üǖǘǚǜ]/gi, 'u').replace(/u:/gi, 'u'));
+      if (cleanU) {
+        outSet.add(cleanU);
+        candidates.push(cleanU);
+      }
+    }
+
+    const baseHanzi = String(wordHint || '').replace(/[\(（].*?[\)）]/g, '').trim();
+    const isNonErhuaErWord = /^(?:女儿|婴儿|孤儿|胎儿|少儿|幼儿|小儿)$/.test(baseHanzi);
+    const isStandaloneEr = /^(?:er|[ēéěè]r)$/i.test(piece);
+    const hasErhuaSuffix = /(?:^|[^'’\s])(?:[a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]\s*r)$/i.test(piece) && !isStandaloneEr;
+    const endsWithErHanzi = /儿(?:[\)）]|\s*$)/.test(String(wordHint || '').trim());
+
+    if (hasErhuaSuffix || (endsWithErHanzi && !isNonErhuaErWord && !isStandaloneEr && cleanV.endsWith('r') && !cleanV.endsWith('er'))) {
+      candidates.forEach(c => {
+        if (c.endsWith('r') && c.length >= 2) {
+          outSet.add(c.slice(0, -1) + 'er');
+        }
+      });
+    }
+    if (endsWithErHanzi && !isNonErhuaErWord && !isStandaloneEr && /(?:\s|'|’)(?:er|[ēéěè]r)$/i.test(piece)) {
+      candidates.forEach(c => {
+        if (c.endsWith('er') && c.length > 2) {
+          outSet.add(c.slice(0, -2) + 'r');
+        }
+      });
+    }
   }
 
   function getWordVariants(word, pinyin) {
     const hanziList = new Set();
     const pinyinList = new Set();
+    const w = String(word || '').trim();
 
-    if (word) {
-      const w = String(word).trim();
-      hanziList.add(w);
-      const parenMatch = w.match(/([^\(（\s]+)[\(（]([^\)）\s]+)[\)）]/);
+    if (w) {
+      const parenMatch = w.match(/^([^\(（]+?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
       if (parenMatch) {
-        hanziList.add(parenMatch[1].trim()); // "哪"
-        hanziList.add(parenMatch[2].trim()); // "哪儿"
+        const head = parenMatch[1].trim();
+        const inside = parenMatch[2].trim();
+        const insideClean = cleanPinyin(inside);
+        if (POS_PAREN_RE.test(inside) || POS_PAREN_RE.test(insideClean)) {
+          if (head) hanziList.add(head);
+          hanziList.add(w);
+        } else {
+          if (inside) hanziList.add(inside); // "哪儿"
+          if (head) hanziList.add(head);     // "哪"
+          hanziList.add(w);
+          const stripped = w.replace(/[\(（\)）\s]/g, '').trim();
+          if (stripped) hanziList.add(stripped);
+        }
+      } else {
+        hanziList.add(w);
       }
-      const stripped = w.replace(/[\(（\)）]/g, '').trim();
-      if (stripped) hanziList.add(stripped);
+      w.split(/[/、,;]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+        const pNoPos = part.replace(/[\(（]([^\)）]+)[\)）]/g, (_, inner) => {
+          const ic = cleanPinyin(inner);
+          return (POS_PAREN_RE.test(inner.trim()) || POS_PAREN_RE.test(ic)) ? '' : inner;
+        }).trim();
+        if (pNoPos && pNoPos !== part) hanziList.add(pNoPos);
+        hanziList.add(part);
+      });
     }
 
     if (pinyin) {
-      const cleanFull = cleanPinyin(pinyin);
-      if (cleanFull) pinyinList.add(cleanFull);
-      const parenMatch = String(pinyin).match(/([^\(（\s]+)[\(（]([^\)）\s]+)[\)）]/);
+      const pStr = String(pinyin).trim();
+      const parenMatch = pStr.match(/^([^\(（]+?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
       if (parenMatch) {
-        const p1 = cleanPinyin(parenMatch[1]);
-        const p2 = cleanPinyin(parenMatch[2]);
-        if (p1) pinyinList.add(p1);
-        if (p2) pinyinList.add(p2);
+        const pHead = parenMatch[1].trim();
+        const pInside = parenMatch[2].trim();
+        const pInsideClean = cleanPinyin(pInside);
+        if (POS_PAREN_RE.test(pInside.replace(/\s+/g, '')) || POS_PAREN_RE.test(pInsideClean)) {
+          pHead.split(/[/,;]+/).filter(Boolean).forEach(part => addPinyinPieces(part, w, pinyinList));
+        } else {
+          pInside.split(/[/,;]+/).filter(Boolean).forEach(part => addPinyinPieces(part, w, pinyinList));
+          pHead.split(/[/,;]+/).filter(Boolean).forEach(part => addPinyinPieces(part, w, pinyinList));
+          const cleanFull = cleanPinyin(pStr);
+          if (cleanFull) pinyinList.add(cleanFull);
+        }
+      } else {
+        pStr.split(/[/,;]+/).filter(Boolean).forEach(part => {
+          addPinyinPieces(part, w, pinyinList);
+        });
+        const strippedParens = pStr.replace(/[\(（\)）]/g, ' ').trim();
+        if (strippedParens !== pStr) {
+          addPinyinPieces(strippedParens, w, pinyinList);
+        }
       }
-      String(pinyin).split(/[\/,\s\(\)（）]+/).filter(Boolean).forEach(part => {
-        const c = cleanPinyin(part);
-        if (c) pinyinList.add(c);
-      });
     }
 
     return {
       hanzi: Array.from(hanziList),
       pinyin: Array.from(pinyinList)
     };
+  }
+
+  function pickDisplayHanzi(variants, fallbackWord) {
+    const clean = (variants.hanzi || []).find(h => !/[（()）]/.test(h));
+    return clean || (variants.hanzi || [])[0] || String(fallbackWord || '').trim();
   }
 
   // Get words for selected HSK level
@@ -239,27 +313,40 @@
     if (candidateBtn) {
       candidateBtn.addEventListener('click', () => {
         const variants = getWordVariants(STATE.currentWord?.word, STATE.currentWord?.pinyin);
-        const targetWord = variants.hanzi[1] || variants.hanzi[0] || (STATE.currentWord?.word || '').trim();
+        const targetWord = pickDisplayHanzi(variants, STATE.currentWord?.word);
         commitHanziMatch(targetWord);
       });
     }
 
     if (input) {
+      let isComposing = false;
       input.focus();
-      input.addEventListener('input', handleUserInput);
+      input.addEventListener('compositionstart', () => {
+        isComposing = true;
+      });
+      input.addEventListener('input', (e) => {
+        if (isComposing || e.isComposing) {
+          updateTypingPreview(input.value || '');
+          return;
+        }
+        handleUserInput(e);
+      });
       input.addEventListener('compositionend', () => {
-        handleUserInput({ target: input });
+        isComposing = false;
+        setTimeout(() => handleUserInput({ target: input }), 0);
       });
 
       // Bấm phím cách (Space) hoặc Enter để chọn chữ Hán khi đã gõ đúng Pinyin
       input.addEventListener('keydown', (e) => {
+        if (isComposing || e.isComposing) return;
         if (e.key === ' ' || e.code === 'Space' || e.keyCode === 32 || e.key === 'Enter') {
           const val = input.value || '';
           const variants = getWordVariants(STATE.currentWord?.word, STATE.currentWord?.pinyin);
           const cleanUser = cleanPinyin(val);
-          const targetWord = variants.hanzi[1] || variants.hanzi[0] || (STATE.currentWord?.word || '').trim();
+          const targetWord = pickDisplayHanzi(variants, STATE.currentWord?.word);
 
-          const matchedHanzi = variants.hanzi.find(h => val.trim() === h || val.trim().endsWith(h));
+          const sortedHanzi = variants.hanzi.slice().sort((a, b) => b.length - a.length);
+          const matchedHanzi = sortedHanzi.find(h => val.trim() === h || val.trim().endsWith(h));
           if (matchedHanzi) {
             e.preventDefault();
             commitHanziMatch(matchedHanzi);
@@ -477,7 +564,7 @@
     }
 
     const variants = getWordVariants(STATE.currentWord.word, STATE.currentWord.pinyin);
-    const targetWord = variants.hanzi[1] || variants.hanzi[0] || (STATE.currentWord.word || '').trim();
+    const targetWord = pickDisplayHanzi(variants, STATE.currentWord.word);
     const candidateBar = document.getElementById('pg-candidate-bar');
     const candidateBtn = document.getElementById('pg-candidate-btn');
 
@@ -492,8 +579,9 @@
       return;
     }
 
-    // NẾU Ô NHẬP ĐÃ CHỨA ĐÚNG CHỮ HÁN (khớp với bất kỳ biến thể nào):
-    const matchedHanzi = variants.hanzi.find(h => val.trim() === h || val.trim().endsWith(h));
+    // NẾU Ô NHẬP ĐÃ CHỨA ĐÚNG CHỮ HÁN (ưu tiên biến thể dài hơn như "哪儿" trước "哪"):
+    const sortedHanzi = variants.hanzi.slice().sort((a, b) => b.length - a.length);
+    const matchedHanzi = sortedHanzi.find(h => val.trim() === h || val.trim().endsWith(h));
     if (matchedHanzi) {
       commitHanziMatch(matchedHanzi);
       return;

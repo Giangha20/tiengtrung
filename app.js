@@ -207,23 +207,12 @@
     }
 
     home.querySelector('#gh-review-btn').onclick = () => {
-      document.querySelectorAll('main > section').forEach(s => s.classList.remove('active'));
-      const fc = document.getElementById('gh-flashcard-mode') || document.getElementById('flashcard-mode');
-      if (fc) fc.classList.add('active');
-      window.GH.flashcard?.start((window.hskData?.[document.getElementById('hsk-level')?.value || '1'] || []).filter(Boolean));
+      window.switchMode?.('flashcard');
     };
 
     home.querySelectorAll('[data-mode]').forEach(b => {
       b.addEventListener('click', () => {
-        const mode = b.dataset.mode;
-        if (mode === 'flashcard') {
-          document.querySelectorAll('main > section').forEach(s => s.classList.remove('active'));
-          const fc = document.getElementById('gh-flashcard-mode') || document.getElementById('flashcard-mode');
-          if (fc) fc.classList.add('active');
-          window.GH.flashcard?.start?.();
-          return;
-        }
-        window.switchMode?.(mode);
+        window.switchMode?.(b.dataset.mode);
       });
     });
   }

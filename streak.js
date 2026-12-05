@@ -72,6 +72,27 @@
     return s;
   }
 
+  function save(s) {
+    if (!s || typeof s !== 'object') return;
+    try {
+      const lastDate = s.lastDate || null;
+      localStorage.setItem(KEY, JSON.stringify({
+        current: Number(s.current) || 0,
+        best: Number(s.best) || 0,
+        lastDate
+      }));
+      localStorage.setItem(LEGACY_V2, JSON.stringify({
+        current: Number(s.current) || 0,
+        best: Number(s.best) || 0,
+        last: lastDate
+      }));
+      localStorage.setItem(LEGACY_V1, JSON.stringify({
+        streak: Number(s.current) || 0,
+        lastDate
+      }));
+    } catch (e) {}
+  }
+
   function activity() {
     let s = calc();
     const today = getTodayKey();
@@ -94,12 +115,7 @@
     s.lastDate = today;
     s.completedToday = true;
 
-    try {
-      localStorage.setItem(KEY, JSON.stringify(s));
-      // Keep legacy keys in sync for backward compatibility
-      localStorage.setItem(LEGACY_V2, JSON.stringify({ current: s.current, best: s.best, last: today }));
-      localStorage.setItem(LEGACY_V1, JSON.stringify({ streak: s.current, lastDate: today }));
-    } catch (e) {}
+    save(s);
 
     render(s);
 
@@ -124,9 +140,11 @@
     const countEl = document.getElementById('streak-count');
     if (countEl) countEl.textContent = String(s.current);
 
-    // 2. Home dashboard streak count
+    // 2. Home dashboard streak count & stat card
     const ghStreakEl = document.getElementById('gh-streak');
-    if (ghStreakEl) ghStreakEl.textContent = String(s.current);
+    if (ghStreakEl) ghStreakEl.textContent = `${s.current} ngày`;
+    const ghStreakStatEl = document.getElementById('gh-streak-stat');
+    if (ghStreakStatEl) ghStreakStatEl.textContent = String(s.current);
 
     // 3. Widget container
     const widget = document.getElementById('streak-widget');
@@ -195,7 +213,12 @@
       const cloud = p.streak;
       if (cloud && typeof cloud === 'object') {
         const local = calc();
-        const current = Math.max(Number(cloud.current) || 0, Number(local.current) || 0);
+        const today = getTodayKey();
+        const yesterday = getYesterdayKey();
+        const cloudValidCurrent = (cloud.lastDate === today || cloud.lastDate === yesterday)
+          ? (Number(cloud.current) || 0)
+          : 0;
+        const current = Math.max(cloudValidCurrent, Number(local.current) || 0);
         const best = Math.max(Number(cloud.best) || 0, Number(local.best) || 0, current);
         const lastDate = (cloud.lastDate && cloud.lastDate >= (local.lastDate || '')) ? cloud.lastDate : local.lastDate;
         const merged = { ...local, ...cloud, current, best, lastDate };

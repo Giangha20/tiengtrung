@@ -349,11 +349,12 @@
     if (badge) badge.textContent = `${rawData.length} câu HSK ${lvl} chuẩn`;
 
     // Populate topic dropdown
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const topicSelect = document.getElementById('tr-topic-select');
     if (topicSelect) {
       const topics = [...new Set(rawData.map(d => d.topic).filter(Boolean))];
       topicSelect.innerHTML = `<option value="all">Tất cả chủ đề (${rawData.length} câu)</option>` +
-        topics.map(t => `<option value="${t}">${t}</option>`).join('');
+        topics.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
       topicSelect.value = 'all';
       TR.currentTopic = 'all';
     }
@@ -429,7 +430,9 @@
     if (input) {
       input.value = '';
       input.disabled = false;
-      input.focus();
+      if (document.getElementById('translation-mode')?.classList.contains('active')) {
+        input.focus();
+      }
     }
 
     // Reset button states
@@ -704,24 +707,4 @@
   } else {
     init();
   }
-
-  // Hook into switchMode
-  window.addEventListener('load', () => {
-    const origSwitch = window.switchMode;
-    window.switchMode = function(mode) {
-      if (typeof origSwitch === 'function') {
-        origSwitch.apply(this, arguments);
-      }
-      if (mode === 'translation') {
-        document.querySelectorAll('main > section').forEach(s => {
-          if (s.id !== 'translation-mode') s.classList.remove('active');
-        });
-        const el = document.getElementById('translation-mode');
-        if (el) {
-          el.classList.add('active');
-          init();
-        }
-      }
-    };
-  });
 })();

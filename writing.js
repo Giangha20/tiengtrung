@@ -21,8 +21,14 @@
     mode: "guide", // 'guide' | 'practice' | 'radicals'
     activeStrokeIdx: 0,
     isAnimating: false,
-    quizCompletedChars: new Set()
+    quizCompletedChars: new Set(),
+    quizAdvanceTimer: null,
+    quizToken: 0
   };
+
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
 
   // Memory & LocalStorage Cache for HanziWriter character data
   const charDataCache = {};
@@ -371,19 +377,23 @@
     document.getElementById('wp-word-counter').textContent = `${WP.currentWordIndex + 1} / ${WP.wordList.length}`;
     updateWordImage(item);
 
-    // Extract Chinese characters only (xử lý thông minh từ có ngoặc như "哪（哪儿）")
+    // Extract Chinese characters only (xử lý từ có ngoặc như "哪（哪儿）" hoặc chú thích từ loại "喂（动词）")
     let wordToDraw = (item.word || '').trim();
-    if (wordToDraw.includes('（') || wordToDraw.includes('(')) {
-      const parenMatch = wordToDraw.match(/([^\(（\s]+)[\(（]([^\)）\s]+)[\)）]/);
-      if (parenMatch) {
-        wordToDraw = parenMatch[2]; // Dùng "哪儿" để luyện viết lần lượt "哪" rồi đến "儿"
-      }
+    const parenMatch = wordToDraw.match(/^([^\(（]+?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
+    if (parenMatch) {
+      const head = parenMatch[1].trim();
+      const inside = parenMatch[2].trim();
+      const isPos = /^(?:动词|名词|形容词|副词|代词|量词|介词|连词|助词|叹词|拟声词|数词|后缀|前缀|词组)$/.test(inside);
+      wordToDraw = isPos ? head : inside;
     }
     const chars = wordToDraw.replace(/[^\u4e00-\u9fa5]/g, '').split('').filter(Boolean);
     WP.currentChars = chars.length ? chars : [item.word?.[0] || '我'];
     WP.activeCharIndex = 0;
     WP.quizCompletedChars.clear();
     WP.isAnimating = false;
+    clearTimeout(WP.quizAdvanceTimer);
+    WP.quizAdvanceTimer = null;
+    WP.quizToken = (WP.quizToken || 0) + 1;
 
     // Cleanly cancel and destroy previous writers before moving to next word
     if (WP.writers && WP.writers.length) {
@@ -727,7 +737,10 @@
           const nextIdx = idx + 1;
           if (nextIdx < WP.currentChars.length) {
             setStatus(`🎉 Giỏi quá! Đã xong chữ ${ch}. Tiếp tục viết chữ ${WP.currentChars[nextIdx]} nào!`, 'correct');
-            setTimeout(() => {
+            const expectedToken = WP.quizToken;
+            clearTimeout(WP.quizAdvanceTimer);
+            WP.quizAdvanceTimer = setTimeout(() => {
+              if (WP.quizToken !== expectedToken || WP.mode !== 'practice') return;
               startQuizForChar(nextIdx);
             }, 600);
           }
@@ -759,10 +772,10 @@
     modal.innerHTML = `
       <div class="writing-celebrate-content">
         <div class="writing-celebrate-icon">🎉</div>
-        <h3>Hoàn Thành Từ ${WP.currentWordItem?.word || ''}!</h3>
+        <h3>Hoàn Thành Từ ${escHtml(WP.currentWordItem?.word || '')}!</h3>
         <p style="font-size:1.4rem;margin:4px 0 8px;">${stars}</p>
         <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(5,150,105,0.12);color:#059669;padding:6px 16px;border-radius:999px;font-weight:800;font-size:1.05rem;margin:6px 0 12px;"><span>⚡</span> +${xpReward} XP</div>
-        <p>Phiên âm: <b>${WP.currentWordItem?.pinyin || ''}</b> • Nghĩa: <i>${WP.currentWordItem?.meaning || ''}</i></p>
+        <p>Phiên âm: <b>${escHtml(WP.currentWordItem?.pinyin || '')}</b> • Nghĩa: <i>${escHtml(WP.currentWordItem?.meaning || '')}</i></p>
         <p>Số lần sai sót: <b>${mistakes}</b> nét. Bạn đã nắm rất vững thứ tự các nét của từ này!</p>
         <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
           <button type="button" class="writing-action-btn" id="wp-celeb-replay">Viết lại</button>
@@ -1002,7 +1015,14 @@
     document.getElementById('wp-btn-hint')?.addEventListener('click', () => {
       const writer = WP.writers[WP.activeCharIndex];
       if (writer && WP.mode === 'practice') {
-        writer.quiz(); // Flashes hint on current active stroke
+        const strokeIdx = (writer._quiz && typeof writer._quiz._currentStrokeIndex === 'number')
+          ? writer._quiz._currentStrokeIndex
+          : 0;
+        if (typeof writer.highlightStroke === 'function') {
+          writer.highlightStroke(strokeIdx);
+        } else {
+          writer.quiz({ quizStartStrokeNum: strokeIdx });
+        }
       }
     });
 

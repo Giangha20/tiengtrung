@@ -49,7 +49,7 @@
     if(task==='typing') return openMode('typing');
     openMode('list');
   }
-  function openMode(mode){ document.querySelectorAll('main > section').forEach(s=>s.classList.remove('active')); if(mode==='flashcard'){document.getElementById('gh-flashcard-mode')?.classList.add('active'); GH.flashcard?.start?.((window.hskData?.[document.getElementById('hsk-level')?.value||'1']||[]).filter(Boolean));} else window.switchMode?.(mode); }
+  function openMode(mode){ window.switchMode?.(mode); }
 
   function action(kind){
     if(kind==='review') { openMode('flashcard'); toast('Đã mở phiên ôn nhanh.'); }

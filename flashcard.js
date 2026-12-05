@@ -428,6 +428,8 @@
 
   window.addEventListener('keydown', e => {
     if (!document.getElementById('gh-flashcard-mode')?.classList.contains('active')) return;
+    const tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
     if (e.key === ' ') {
       e.preventDefault();
       toggleFlip();
@@ -440,17 +442,8 @@
     if (window.__ghFlashcardModePatched || typeof window.switchMode !== 'function') return;
     const original = window.switchMode;
     window.switchMode = function(mode) {
-      if (mode === 'flashcard') {
-        const section = document.getElementById('gh-flashcard-mode');
-        if (!section) {
-          mount();
-          setTimeout(() => window.switchMode('flashcard'), 0);
-          return;
-        }
-        document.querySelectorAll('main > section, section').forEach(s => s.classList.remove('active'));
-        section.classList.add('active');
-        start(getWords());
-        return;
+      if (mode === 'flashcard' && !document.getElementById('gh-flashcard-mode')) {
+        mount();
       }
       return original.apply(this, arguments);
     };

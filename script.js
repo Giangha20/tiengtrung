@@ -83,7 +83,7 @@ const hskTier1 = [
     { word: "能", pinyin: "néng", meaning: "có thể" },
     { word: "你", pinyin: "nǐ", meaning: "bạn, anh, chị" },
     { word: "年", pinyin: "nián", meaning: "năm" },
-    { word: "女儿", pinyin: "nǚ", meaning: "con gái" },
+    { word: "女儿", pinyin: "nǚ'ér", meaning: "con gái" },
     { word: "朋友", pinyin: "péngyou", meaning: "bạn bè" },
     { word: "漂亮", pinyin: "piàoliang", meaning: "đẹp" },
     { word: "苹果", pinyin: "píngguǒ", meaning: "quả táo" },
@@ -4829,7 +4829,7 @@ const hsk5Data = [
   },
   {
     "word": "片",
-    "pinyin": "片",
+    "pinyin": "piàn / piān",
     "meaning": "tấm, miếng mỏng, lát; phim, thước phim; một phần, phiến; lượng từ cho vùng đất, âm thanh, cảm xúc..."
   },
   {
@@ -7765,9 +7765,59 @@ let currentWordIndex = 0;
 let typingWordList = [];
 let currentCommFilter = "all";
 
+function ghEscapeHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function ghBindTypingInput() {
+    const typingInputEl = document.getElementById('typing-input');
+    if (!typingInputEl || typingInputEl.dataset.ghBound === '1') return;
+    typingInputEl.dataset.ghBound = '1';
+    typingInputEl.addEventListener('compositionstart', function() {
+        ghTypingComposing = true;
+    });
+    typingInputEl.addEventListener('compositionend', function() {
+        ghTypingComposing = false;
+        setTimeout(() => checkTyping(true), 0); // Tự động nhận diện khi chọn chữ Hán từ bàn phím Trung
+    });
+    typingInputEl.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter' && !ghTypingComposing && !e.isComposing) {
+            checkTyping(false);
+        }
+    });
+    // Xử lý khi nhấn dấu cách: nếu từ hiện tại đã khớp thì chặn chèn dấu cách và kiểm tra ngay
+    typingInputEl.addEventListener('keydown', function(e) {
+        if (e.isComposing || ghTypingComposing) return;
+        if (e.key === ' ' || e.code === 'Space' || e.keyCode === 32) {
+            const val = (typingInputEl.value || '').trim();
+            if (ghCheckTypingMatch(val)) {
+                e.preventDefault();
+                checkTyping(false);
+            }
+        }
+    });
+    typingInputEl.addEventListener('input', function(e) {
+        if (e && (e.isComposing || ghTypingComposing)) return;
+        checkTyping(true); // Tự động nhận diện khi gõ xong
+    });
+}
+
 // Khởi tạo ứng dụng
 document.addEventListener('DOMContentLoaded', async () => {
     initStudyStreak();
+    ghBindTypingInput();
+
+    const saved = getProgressData();
+    if (saved.currentLevel) {
+        currentLevel = String(saved.currentLevel);
+        const select = document.getElementById('hsk-level');
+        if (select) select.value = currentLevel;
+    }
+    renderList();
+    initTyping();
+    renderCommunication();
+    updateProgressUI();
+
     const loader = document.getElementById('online-auth-loader');
 
     // Gắn nút Đăng xuất NGAY khi DOM tải xong, không phụ thuộc Firestore/profile.
@@ -7839,44 +7889,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (userChip) {
             const avatar = profile?.photoURL || profile?.avatarUrl || user.photoURL || localStorage.getItem('gh_avatar_' + user.uid) || localStorage.getItem('gh_current_avatar') || './avatar.jpg';
             const name = profile?.username || profile?.displayName || user.displayName || user.email || 'Tài khoản';
-            userChip.innerHTML = `<img src="${avatar}" alt="" class="chip-avatar-img" onerror="this.src='./avatar.jpg'" /> <span>${name}</span>`;
+            userChip.innerHTML = `<img src="${ghEscapeHtml(avatar)}" alt="" class="chip-avatar-img" onerror="this.src='./avatar.jpg'" /> <span>${ghEscapeHtml(name)}</span>`;
         }
-
-        const typingInputEl = document.getElementById('typing-input');
-        if (typingInputEl) {
-            typingInputEl.addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    checkTyping();
-                }
-            });
-            // Xử lý khi nhấn dấu cách: nếu từ hiện tại đã khớp thì chặn chèn dấu cách và kiểm tra ngay
-            typingInputEl.addEventListener('keydown', function(e) {
-                if (e.key === ' ' || e.code === 'Space' || e.keyCode === 32) {
-                    const val = (typingInputEl.value || '').trim();
-                    if (ghCheckTypingMatch(val)) {
-                        e.preventDefault();
-                        checkTyping();
-                    }
-                }
-            });
-            typingInputEl.addEventListener('input', function() {
-                checkTyping(true); // Tự động nhận diện khi gõ xong
-            });
-            typingInputEl.addEventListener('compositionend', function() {
-                checkTyping(true); // Tự động nhận diện khi chọn chữ Hán từ bàn phím Trung
-            });
-        }
-
-        const saved = getProgressData();
-        if (saved.currentLevel) {
-            currentLevel = String(saved.currentLevel);
-            const select = document.getElementById('hsk-level');
-            if (select) select.value = currentLevel;
-        }
-        renderList();
-        initTyping();
-        renderCommunication();
-        updateProgressUI();
 
         // Đồng bộ cấp độ HSK và tiến trình ngay khi dữ liệu đám mây tải về
         window.addEventListener('gh-progress-loaded', function (e) {
@@ -7900,26 +7914,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (location.search.includes('open=flashcard') || location.hash.includes('flashcard')) {
-            setTimeout(() => {
-                document.querySelectorAll('main > section').forEach(s => s.classList.remove('active'));
-                const fcMode = document.getElementById('gh-flashcard-mode');
-                if (fcMode) fcMode.classList.add('active');
-                if (window.GH && window.GH.flashcard && window.GH.flashcard.start) window.GH.flashcard.start();
-            }, 700);
+            setTimeout(() => window.switchMode?.('flashcard'), 300);
         } else if (location.search.includes('open=exam') || location.hash.includes('exam')) {
             setTimeout(() => {
-                document.querySelectorAll('main > section').forEach(s => s.classList.remove('active'));
-                const exMode = document.getElementById('exam-mode');
-                if (exMode) exMode.classList.add('active');
+                window.switchMode?.('exam');
                 if (typeof startExam === 'function') startExam();
-            }, 700);
+            }, 300);
         } else if (location.search.includes('open=typing') || location.hash.includes('typing')) {
-            setTimeout(() => {
-                document.querySelectorAll('main > section').forEach(s => s.classList.remove('active'));
-                const tyMode = document.getElementById('typing-mode');
-                if (tyMode) tyMode.classList.add('active');
-                if (typeof initTyping === 'function') initTyping();
-            }, 700);
+            setTimeout(() => window.switchMode?.('typing'), 300);
         }
 
     } catch (error) {
@@ -7969,6 +7971,20 @@ function initStudyStreak() {
     }
 }
 
+function ghStopBackgroundModes(nextMode) {
+    if (nextMode !== 'game') {
+        try { window.GH?.PinyinGame?.stop?.(); } catch(e) {}
+        try { window.GH?.WritingGame?.stop?.(); } catch(e) {}
+    }
+    if (nextMode !== 'typing') {
+        ghClearTypingTimers();
+    }
+    if (window.GH_Audio && typeof window.GH_Audio.stop === 'function') {
+        window.GH_Audio.stop();
+    }
+    if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch(e) {} }
+}
+
 function switchMode(mode) {
     if (mode === 'home') {
         const hskBadge = document.querySelector('.header-hsk-badge');
@@ -7981,9 +7997,7 @@ function switchMode(mode) {
             document.getElementById('list-mode')?.classList.add('active');
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (window.GH_Audio && typeof window.GH_Audio.stop === 'function') {
-            window.GH_Audio.stop();
-        }
+        ghStopBackgroundModes('home');
         try {
             document.dispatchEvent(new CustomEvent('gh-mode-changed', { detail: { mode: 'home' } }));
         } catch(e) {}
@@ -8005,6 +8019,8 @@ function switchMode(mode) {
         }
         return;
     }
+
+    ghStopBackgroundModes(mode);
 
     // Chỉ đổi trạng thái tab khi thực sự chuyển sang mục khác.
     document.querySelectorAll('main > section, section').forEach(s => s.classList.remove('active'));
@@ -8096,64 +8112,156 @@ function initTyping() {
 }
 
 let ghTypingAdvanceTimer = null;
+let ghTypingPrefixTimer = null;
+let ghTypingWipeTimers = [];
+let ghTypingComposing = false;
+let ghTypingAdvancing = false;
+
+const GH_POS_PAREN_RE = /^(?:动词|名词|形容词|副词|代词|量词|介词|连词|助词|叹词|拟声词|数词|后缀|前缀|词组|dongci|mingci|xingrongci|fuci|daici|liangci|jieci|lianci|zhuci|tanci|nishengci|shuci)$/;
+
+function ghClearTypingTimers() {
+    clearTimeout(ghTypingAdvanceTimer);
+    ghTypingAdvanceTimer = null;
+    clearTimeout(ghTypingPrefixTimer);
+    ghTypingPrefixTimer = null;
+    while (ghTypingWipeTimers.length) {
+        clearTimeout(ghTypingWipeTimers.pop());
+    }
+}
 
 function ghCleanPinyinText(str) {
     return String(str || '')
         .toLowerCase()
+        .replace(/[üǖǘǚǜ]/g, 'v')
+        .replace(/u:/g, 'v')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/ü/g, 'v')
         .replace(/[0-9]/g, '')
-        .replace(/[\s\-_'"]/g, '')
+        .replace(/[\s\-_'’".,!?()（）]/g, '')
         .replace(/[^a-z]/g, '');
+}
+
+function ghAddPinyinVariantPieces(rawPiece, wordHint, outSet) {
+    const piece = String(rawPiece || '').trim();
+    if (!piece) return;
+    const cleanV = ghCleanPinyinText(piece);
+    if (!cleanV) return;
+    outSet.add(cleanV);
+
+    const candidates = [cleanV];
+    if (/[üǖǘǚǜ]|u:/i.test(piece)) {
+        const cleanU = ghCleanPinyinText(piece.replace(/[üǖǘǚǜ]/gi, 'u').replace(/u:/gi, 'u'));
+        if (cleanU) {
+            outSet.add(cleanU);
+            candidates.push(cleanU);
+        }
+    }
+
+    const baseHanzi = String(wordHint || '').replace(/[\(（].*?[\)）]/g, '').trim();
+    const isNonErhuaErWord = /^(?:女儿|婴儿|孤儿|胎儿|少儿|幼儿|小儿)$/.test(baseHanzi);
+    const isStandaloneEr = /^(?:er|[ēéěè]r)$/i.test(piece);
+    const hasErhuaSuffix = /(?:^|[^'’\s])(?:[a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]\s*r)$/i.test(piece) && !isStandaloneEr;
+    const endsWithErHanzi = /儿(?:[\)）]|\s*$)/.test(String(wordHint || '').trim());
+
+    if (hasErhuaSuffix || (endsWithErHanzi && !isNonErhuaErWord && !isStandaloneEr && cleanV.endsWith('r') && !cleanV.endsWith('er'))) {
+        candidates.forEach(c => {
+            if (c.endsWith('r') && c.length >= 2) {
+                outSet.add(c.slice(0, -1) + 'er');
+            }
+        });
+    }
+    if (endsWithErHanzi && !isNonErhuaErWord && !isStandaloneEr && /(?:\s|'|’)(?:er|[ēéěè]r)$/i.test(piece)) {
+        candidates.forEach(c => {
+            if (c.endsWith('er') && c.length > 2) {
+                outSet.add(c.slice(0, -2) + 'r');
+            }
+        });
+    }
 }
 
 function ghForceWipeInput(input) {
     if (!input) return;
+    while (ghTypingWipeTimers.length) {
+        clearTimeout(ghTypingWipeTimers.pop());
+    }
     input.value = "";
     input.defaultValue = "";
-    try { input.blur(); } catch(e) {}
+    if (ghTypingComposing) {
+        try { input.blur(); } catch(e) {}
+    }
     try { input.setSelectionRange(0, 0); } catch(e) {}
     input.value = "";
-    setTimeout(() => { if (input) { input.value = ""; input.defaultValue = ""; } }, 0);
-    setTimeout(() => { if (input) { input.value = ""; input.defaultValue = ""; } }, 30);
-    setTimeout(() => { if (input) { input.value = ""; input.defaultValue = ""; } }, 80);
-    setTimeout(() => { if (input) { input.value = ""; input.defaultValue = ""; } }, 150);
+    [0, 30, 80].forEach(ms => {
+        ghTypingWipeTimers.push(setTimeout(() => {
+            if (input && !ghTypingAdvancing) return;
+            if (input) {
+                input.value = "";
+                input.defaultValue = "";
+            }
+        }, ms));
+    });
 }
 
 function ghGetWordVariants(word, pinyin) {
     const hanziList = new Set();
     const pinyinList = new Set();
+    const w = String(word || '').trim();
 
-    if (word) {
-        const w = String(word).trim();
-        hanziList.add(w);
-        // Hỗ trợ từ có dấu ngoặc như "哪（哪儿）" hoặc "哪(哪儿)"
-        const parenMatch = w.match(/([^\(（\s]+)[\(（]([^\)）\s]+)[\)）]/);
+    if (w) {
+        // Hỗ trợ từ có dấu ngoặc như "哪（哪儿）", "哪 (哪儿)" hoặc chú thích từ loại "喂（动词）"
+        const parenMatch = w.match(/^([^\(（]+?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
         if (parenMatch) {
-            hanziList.add(parenMatch[1].trim()); // "哪"
-            hanziList.add(parenMatch[2].trim()); // "哪儿"
+            const head = parenMatch[1].trim();
+            const inside = parenMatch[2].trim();
+            const insideClean = ghCleanPinyinText(inside);
+            if (GH_POS_PAREN_RE.test(inside) || GH_POS_PAREN_RE.test(insideClean)) {
+                if (head) hanziList.add(head);
+                hanziList.add(w);
+            } else {
+                if (inside) hanziList.add(inside); // "哪儿"
+                if (head) hanziList.add(head);     // "哪"
+                hanziList.add(w);
+                const stripped = w.replace(/[\(（\)）\s]/g, '').trim();
+                if (stripped) hanziList.add(stripped);
+            }
+        } else {
+            hanziList.add(w);
         }
-        const stripped = w.replace(/[\(（\)）]/g, '').trim();
-        if (stripped) hanziList.add(stripped);
+        w.split(/[/、,;]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+            const pNoPos = part.replace(/[\(（]([^\)）]+)[\)）]/g, (_, inner) => {
+                const ic = ghCleanPinyinText(inner);
+                return (GH_POS_PAREN_RE.test(inner.trim()) || GH_POS_PAREN_RE.test(ic)) ? '' : inner;
+            }).trim();
+            if (pNoPos && pNoPos !== part) hanziList.add(pNoPos);
+            hanziList.add(part);
+        });
     }
 
     if (pinyin) {
-        const cleanFull = ghCleanPinyinText(pinyin);
-        if (cleanFull) pinyinList.add(cleanFull);
-        const parenMatch = String(pinyin).match(/([^\(（\s]+)[\(（]([^\)）\s]+)[\)）]/);
+        const pStr = String(pinyin).trim();
+        const parenMatch = pStr.match(/^([^\(（]+?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
         if (parenMatch) {
-            const p1 = ghCleanPinyinText(parenMatch[1]); // "na"
-            const p2 = ghCleanPinyinText(parenMatch[2]); // "nar"
-            if (p1) pinyinList.add(p1);
-            if (p2) pinyinList.add(p2);
+            const pHead = parenMatch[1].trim();
+            const pInside = parenMatch[2].trim();
+            const pInsideClean = ghCleanPinyinText(pInside);
+            if (GH_POS_PAREN_RE.test(pInside.replace(/\s+/g, '')) || GH_POS_PAREN_RE.test(pInsideClean)) {
+                pHead.split(/[/,;]+/).filter(Boolean).forEach(part => ghAddPinyinVariantPieces(part, w, pinyinList));
+            } else {
+                pInside.split(/[/,;]+/).filter(Boolean).forEach(part => ghAddPinyinVariantPieces(part, w, pinyinList));
+                pHead.split(/[/,;]+/).filter(Boolean).forEach(part => ghAddPinyinVariantPieces(part, w, pinyinList));
+                const fullNoSpace = ghCleanPinyinText(pStr);
+                if (fullNoSpace) pinyinList.add(fullNoSpace);
+            }
+        } else {
+            // Tách các cách đọc / phát âm khác nhau nếu phân cách bằng / hoặc ; hoặc ,
+            pStr.split(/[/,;]+/).filter(Boolean).forEach(part => {
+                ghAddPinyinVariantPieces(part, w, pinyinList);
+            });
+            const strippedParens = pStr.replace(/[\(（\)）]/g, ' ').trim();
+            if (strippedParens !== pStr) {
+                ghAddPinyinVariantPieces(strippedParens, w, pinyinList);
+            }
         }
-        // Tách các cách đọc / phát âm khác nhau nếu phân cách bằng / hoặc ; hoặc , (ví dụ "shénme / shén me" hoặc "le; liǎo")
-        // TUYỆT ĐỐI KHÔNG tách theo khoảng trắng \s vì từ ghép như "nǐ hǎo" có dấu cách giữa các âm tiết!
-        String(pinyin).split(/[/,;]+/).filter(Boolean).forEach(part => {
-            const c = ghCleanPinyinText(part);
-            if (c) pinyinList.add(c);
-        });
     }
 
     return {
@@ -8162,26 +8270,39 @@ function ghGetWordVariants(word, pinyin) {
     };
 }
 
-function ghCheckTypingMatch(rawVal) {
-    if (currentWordIndex >= typingWordList.length) return false;
+function ghEvaluateTypingMatch(rawVal) {
+    if (currentWordIndex >= typingWordList.length) return { matched: false, hasLongerVariant: false };
     const currentItem = typingWordList[currentWordIndex];
-    if (!currentItem || !rawVal) return false;
+    if (!currentItem || !rawVal) return { matched: false, hasLongerVariant: false };
 
-    const trimmedVal = rawVal.trim();
+    const trimmedVal = String(rawVal).trim();
+    const normHanzi = trimmedVal.replace(/[\s，。！？,.!?、；;：:]/g, '');
     const cleanInput = ghCleanPinyinText(rawVal);
     const variants = ghGetWordVariants(currentItem.word, currentItem.pinyin);
 
-    const isPinyinMatch = variants.pinyin.some(p => (cleanInput.length > 0 && cleanInput === p) ||
-                                                    (cleanInput.length >= p.length && p.length > 0 && cleanInput.endsWith(p)));
+    const isPinyinMatch = cleanInput.length > 0 && variants.pinyin.some(p => p.length > 0 && cleanInput === p);
+    const isHanziMatch = normHanzi.length > 0 && variants.hanzi.some(h => h.length > 0 && normHanzi === h);
 
-    const isHanziMatch = variants.hanzi.some(h => (h.length > 0 && trimmedVal === h) ||
-                                                  (h.length > 0 && trimmedVal.endsWith(h)));
+    if (!isPinyinMatch && !isHanziMatch) {
+        return { matched: false, hasLongerVariant: false };
+    }
 
-    return isPinyinMatch || isHanziMatch;
+    const hasLongerPinyin = isPinyinMatch && variants.pinyin.some(p => p.length > cleanInput.length && p.startsWith(cleanInput));
+    const hasLongerHanzi = isHanziMatch && variants.hanzi.some(h => !/[（()）]/.test(h) && h.length > normHanzi.length && h.startsWith(normHanzi));
+    return {
+        matched: true,
+        hasLongerVariant: hasLongerPinyin || hasLongerHanzi
+    };
+}
+
+function ghCheckTypingMatch(rawVal) {
+    return ghEvaluateTypingMatch(rawVal).matched;
 }
 
 function showTypingWord() {
-    clearTimeout(ghTypingAdvanceTimer);
+    ghClearTypingTimers();
+    ghTypingAdvancing = false;
+    ghTypingComposing = false;
     const feedback = document.getElementById('typing-feedback');
     const nextBtn = document.getElementById('next-word-btn');
     const input = document.getElementById('typing-input');
@@ -8209,22 +8330,36 @@ function showTypingWord() {
     }
     
     if (input) {
-        ghForceWipeInput(input);
+        input.value = "";
+        input.defaultValue = "";
+        input.disabled = false;
         setTimeout(() => {
-            if (input) {
+            if (input && !ghTypingAdvancing) {
                 input.value = "";
                 input.defaultValue = "";
                 input.disabled = false;
-                input.focus();
+                try { input.focus(); } catch(e) {}
             }
         }, 40);
     }
-    if (feedback) feedback.textContent = "";
+    if (feedback) {
+        feedback.textContent = "";
+        feedback.className = "";
+    }
     if (nextBtn) nextBtn.classList.add('hidden');
 }
 
 function checkTyping(isRealtime = false) {
     if (currentWordIndex >= typingWordList.length) return;
+    if (ghTypingAdvancing) {
+        if (!isRealtime) {
+            nextTypingWord();
+        }
+        return;
+    }
+
+    clearTimeout(ghTypingPrefixTimer);
+    ghTypingPrefixTimer = null;
 
     const input = document.getElementById('typing-input');
     if (!input) return;
@@ -8249,23 +8384,38 @@ function checkTyping(isRealtime = false) {
     const targetHanzi = currentItem.word || '';
     const speakText = targetHanzi.replace(/[（(].*?[）)]/g, '').trim() || targetHanzi;
     const variants = ghGetWordVariants(currentItem.word, currentItem.pinyin);
+    const normHanzi = trimmedVal.replace(/[\s，。！？,.!?、；;：:]/g, '');
 
-    // KIỂM TRA CHỮ HÁN ĐỌNG LẠI TỪ CÁC TỪ TRƯỚC:
-    // Chỉ xóa nếu có ký tự chữ Hán mà không khớp với bất kỳ biến thể nào của từ mục tiêu!
-    const matchesAnyTargetHanzi = variants.hanzi.some(h => rawVal.includes(h) || h.startsWith(trimmedVal) || trimmedVal.startsWith(h));
-    if (/[\u4e00-\u9fa5]/.test(rawVal) && !matchesAnyTargetHanzi) {
-        ghForceWipeInput(input);
-        return;
+    // KIỂM TRA CHỮ HÁN ĐỌNG LẠI TỪ CÁC TỪ TRƯỚC (chỉ khi không đang gõ tổ hợp IME):
+    if (!ghTypingComposing && /[\u4e00-\u9fa5]/.test(normHanzi)) {
+        const matchesAnyTargetHanzi = variants.hanzi.some(h => normHanzi.includes(h) || h.startsWith(normHanzi) || normHanzi.startsWith(h));
+        if (!matchesAnyTargetHanzi) {
+            ghForceWipeInput(input);
+            return;
+        }
     }
 
-    const isMatch = ghCheckTypingMatch(rawVal);
-
+    const evalRes = ghEvaluateTypingMatch(rawVal);
     const feedback = document.getElementById('typing-feedback');
     const nextBtn = document.getElementById('next-word-btn');
 
-    if (isMatch) {
+    if (evalRes.matched) {
+        // Nếu dạng ngắn (vd "na") trùng phần đầu của dạng dài hơn ("nar"/"naer") khi đang gõ realtime, chờ nhẹ để không cắt ngang người dùng
+        if (isRealtime && evalRes.hasLongerVariant) {
+            if (feedback) {
+                feedback.textContent = "Đang nhận diện biến thể... tiếp tục gõ hoặc nhấn Enter";
+                feedback.className = "correct";
+            }
+            ghTypingPrefixTimer = setTimeout(() => {
+                checkTyping(false);
+            }, 900);
+            return;
+        }
+
+        ghTypingAdvancing = true;
         clearTimeout(ghTypingAdvanceTimer);
         try { window.GH?.streak?.activity?.(); } catch (e) {}
+        try { window.GH?.progress?.answer?.(true); } catch (e) {}
 
         // Phát âm chuẩn từ này (bọc an toàn tránh lỗi ngoại lệ làm đơ script)
         try {
@@ -8304,7 +8454,8 @@ function checkTyping(isRealtime = false) {
 }
 
 function nextTypingWord() {
-    clearTimeout(ghTypingAdvanceTimer);
+    ghClearTypingTimers();
+    ghTypingAdvancing = false;
     currentWordIndex++;
     saveProgressData({ currentLevel, typingCompleted: Math.max(Number(getProgressData().typingCompleted || 0), currentWordIndex) });
     showTypingWord();
@@ -8315,10 +8466,11 @@ function nextTypingWord() {
 // Chức năng Luyện giao tiếp
 // ----------------------------------------------------
 
-function filterDifficulty(level) {
+function filterDifficulty(level, evt) {
     currentCommFilter = level;
     document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
+    const targetBtn = (evt && evt.target) || (typeof event !== 'undefined' && event && event.target);
+    if (targetBtn && targetBtn.classList) targetBtn.classList.add('active');
     renderCommunication();
 }
 
@@ -8395,7 +8547,9 @@ function searchWords() {
 
 // 2. Hàm bỏ qua từ trong bài tập gõ
 function skipTypingWord() {
-    clearTimeout(ghTypingAdvanceTimer);
+    if (ghTypingAdvancing) return;
+    ghClearTypingTimers();
+    ghTypingAdvancing = true;
     const feedbackEl = document.getElementById('typing-feedback');
     const input = document.getElementById('typing-input');
     if (input) ghForceWipeInput(input);
@@ -8404,8 +8558,11 @@ function skipTypingWord() {
     if (currentItem && feedbackEl) {
         feedbackEl.className = "incorrect";
         feedbackEl.textContent = `⏭️ Đã bỏ qua. Đáp án: ${currentItem.word} (${currentItem.pinyin})`;
-        setTimeout(() => {
-            feedbackEl.textContent = '';
+        ghTypingAdvanceTimer = setTimeout(() => {
+            if (feedbackEl) {
+                feedbackEl.textContent = '';
+                feedbackEl.className = '';
+            }
             nextTypingWord();
         }, 1200);
     } else {
@@ -8660,7 +8817,8 @@ function finishExam() {
     else if (percentage >= 50) msg = ' Đạt yêu cầu! Hãy tiếp tục luyện tập để đạt điểm cao hơn.';
     else msg = ' Cần cố gắng thêm! Hãy xem lại danh sách từ vựng và thử lại nhé.';
     
-    document.getElementById('result-message').innerText = msg;
+    const resultMsgEl = document.getElementById('result-message');
+    if (resultMsgEl) resultMsgEl.innerHTML = msg;
     const resultScreen = document.getElementById('exam-result-screen');
     if (resultScreen && !document.getElementById('retry-wrong-exam-btn')) {
         const retry = document.createElement('button');

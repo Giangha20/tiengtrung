@@ -161,7 +161,14 @@
   function bindEvents() {
     document.getElementById('wg-btn-hint')?.addEventListener('click', () => {
       if (STATE.writer) {
-        STATE.writer.quiz(); // HanziWriter flashes hint for current active stroke
+        const strokeIdx = (STATE.writer._quiz && typeof STATE.writer._quiz._currentStrokeIndex === 'number')
+          ? STATE.writer._quiz._currentStrokeIndex
+          : 0;
+        if (typeof STATE.writer.highlightStroke === 'function') {
+          STATE.writer.highlightStroke(strokeIdx);
+        } else {
+          STATE.writer.quiz({ quizStartStrokeNum: strokeIdx });
+        }
       }
     });
 
@@ -205,8 +212,9 @@
     STATE.currentWord = item;
     STATE.isProcessingMatch = false;
 
-    // Pick Chinese character in word
-    const hanziOnly = (item.word || '').replace(/[^\u4e00-\u9fa5]/g, '');
+    // Pick Chinese character in word (bỏ qua chú thích từ loại như "喂（动词）")
+    const cleanWord = (item.word || '').replace(/[\(（](?:动词|名词|形容词|副词|代词|量词|介词|连词|助词|叹词|拟声词|数词|后缀|前缀|词组)[\)）]/g, '');
+    const hanziOnly = cleanWord.replace(/[^\u4e00-\u9fa5]/g, '');
     const char = hanziOnly[0] || '好';
     STATE.currentChar = char;
 
