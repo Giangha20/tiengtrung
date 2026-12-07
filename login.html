@@ -600,7 +600,18 @@
             });
 
             window.ghAuthReady.then(function (readyUser) {
-                if (readyUser) window.location.replace("./index.html");
+                if (readyUser) {
+                    let bounceCount = 0;
+                    try {
+                        const lastBounce = Number(sessionStorage.getItem('gh_auth_bounce_ts') || 0);
+                        if (Date.now() - lastBounce < 20000) {
+                            bounceCount = Number(sessionStorage.getItem('gh_auth_bounce_count') || 0);
+                        }
+                    } catch (e) {}
+                    if (bounceCount < 2) {
+                        window.location.replace("./index.html");
+                    }
+                }
             }).catch(function () {});
         } catch (error) {
             console.error("Firebase bootstrap error:", error);

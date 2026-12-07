@@ -1,4 +1,4 @@
-const CACHE = 'gh-hsk-shell-v85';
+const CACHE = 'gh-hsk-shell-v86';
 const ASSETS = [
   './',
   './index.html',
@@ -49,7 +49,9 @@ const ASSETS = [
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS))
+    caches.open(CACHE).then(c =>
+      Promise.allSettled(ASSETS.map(url => c.add(url).catch(() => null)))
+    )
   );
 });
 
@@ -63,7 +65,10 @@ self.addEventListener('activate', e => {
 
 // Network-First strategy: Always fetch fresh code online, fallback to cache when offline
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || new URL(e.request.url).pathname.startsWith('/api/')) return;
+  if (e.request.method !== 'GET') return;
+  const reqUrl = new URL(e.request.url);
+  if (reqUrl.origin !== location.origin || reqUrl.pathname.startsWith('/api/')) return;
+  if (reqUrl.pathname.endsWith('/version.json') || reqUrl.pathname.endsWith('/sw.js')) return;
 
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })

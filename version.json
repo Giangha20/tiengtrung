@@ -1,7 +1,7 @@
 {
-  "version": "2.4.6",
-  "build": "gh_v66_20261205",
-  "timestamp": 1765120000000,
-  "title": "Bản cập nhật v2.4.6",
-  "notes": "Khắc phục triệt để 100% hình ảnh từ vựng thiếu hoặc sai lệch trên cả 5.000 từ HSK 1-6: loại bỏ toàn bộ URL lỗi 404 và ảnh sai chủ đề, bổ sung minh họa vector chính xác cho từng từ và tự động fallback an toàn trên Flashcard, Luyện viết, Gõ chữ và Bài tập nhanh."
+  "version": "2.4.7",
+  "build": "gh_v67_20261205",
+  "timestamp": 1765125000000,
+  "title": "Bản cập nhật v2.4.7",
+  "notes": "Khắc phục triệt để lỗi tự động tải lại trang sau mỗi ~10 giây (loại bỏ reload đột ngột khi Service Worker cập nhật ngầm, bổ sung chống lặp reload vô hạn ở trình cập nhật và vô hiệu hóa cache cũ trên HTML/version.json)."
 }

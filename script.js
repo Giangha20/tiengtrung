@@ -7878,10 +7878,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!user) {
+            try {
+                const now = Date.now();
+                const lastBounce = Number(sessionStorage.getItem('gh_auth_bounce_ts') || 0);
+                const bounceCount = (now - lastBounce < 20000) ? (Number(sessionStorage.getItem('gh_auth_bounce_count') || 0) + 1) : 1;
+                sessionStorage.setItem('gh_auth_bounce_ts', String(now));
+                sessionStorage.setItem('gh_auth_bounce_count', String(bounceCount));
+            } catch (e) {}
             if (loader) loader.innerHTML = `<div style="background:#fff;border:1px solid #f0d6d6;border-radius:22px;padding:28px;max-width:380px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.10);"><div style="font-size:36px;">${uiIcon("icon-lock","ui-icon-xl")}</div><strong>Phiên đăng nhập không tồn tại</strong><p style="color:#718096;">Đang chuyển đến trang đăng nhập...</p></div>`;
             setTimeout(() => window.location.replace('./login.html'), 700);
             return;
         }
+        try { sessionStorage.removeItem('gh_auth_bounce_count'); sessionStorage.removeItem('gh_auth_bounce_ts'); } catch (e) {}
 
         const profile = await (window.ghAuth?.getProfile ? window.ghAuth.getProfile(user) : null);
         window.ghUserProfile = profile || {};

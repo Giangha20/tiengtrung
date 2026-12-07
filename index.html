@@ -72,31 +72,44 @@
         var isNativeApp = isCap || isCapOrigin || isStandalone;
 
         if (!isNativeApp) {
-          var GH_CURRENT_BUILD = 'gh_v66_20261205';
-          var prevBuild = localStorage.getItem('gh_app_build');
-          var hasSwController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
-          if ((prevBuild && prevBuild !== GH_CURRENT_BUILD) || (!prevBuild && hasSwController)) {
+          var GH_CURRENT_BUILD = 'gh_v67_20261205';
+          try {
+            if (window.location.search.indexOf('_ghv=') !== -1 && window.history && window.history.replaceState) {
+              var cleanUrl = new URL(window.location.href);
+              cleanUrl.searchParams.delete('_ghv');
+              window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+            }
+          } catch (e) {}
+          var prevBuild = null;
+          var reloadGuardKey = 'gh_head_reloaded_' + GH_CURRENT_BUILD;
+          var alreadyReloaded = false;
+          try {
+            prevBuild = localStorage.getItem('gh_app_build');
+            alreadyReloaded =
+              sessionStorage.getItem(reloadGuardKey) === '1' ||
+              sessionStorage.getItem('gh_updater_reload_' + GH_CURRENT_BUILD) === '1' ||
+              Boolean(prevBuild && sessionStorage.getItem('gh_updater_reload_' + prevBuild) === '1');
+          } catch (e) {}
+          if (prevBuild && prevBuild !== GH_CURRENT_BUILD && !alreadyReloaded) {
+            try {
+              sessionStorage.setItem(reloadGuardKey, '1');
+              localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
+            } catch (e) {}
             if ('caches' in window) {
               caches.keys().then(function(keys) {
                 return Promise.all(keys.map(function(k) { return caches.delete(k); }));
               }).then(function() {
-                if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.getRegistrations().then(function(regs) {
-                    return Promise.all(regs.map(function(r) { return r.unregister(); }));
-                  }).then(function() {
-                    localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
-                    location.reload(true);
-                  });
-                } else {
-                  localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
-                  location.reload(true);
-                }
+                var u = new URL(window.location.href);
+                u.searchParams.set('_ghv', String(Date.now()));
+                window.location.replace(u.toString());
+              }).catch(function() {
+                window.location.reload();
               });
-            } else {
-              localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
             }
-          } else if (!prevBuild) {
-            localStorage.setItem('gh_app_build', GH_CURRENT_BUILD);
+          } else {
+            if (prevBuild !== GH_CURRENT_BUILD) {
+              try { localStorage.setItem('gh_app_build', GH_CURRENT_BUILD); } catch (e) {}
+            }
           }
         }
       })();
@@ -488,7 +501,7 @@
     <script src="./streak.js?v=5"></script>
     <script src="./vocab_images.js?v=6"></script>
     <script src="./progress.js?v=5"></script>
-    <script src="script.js?v=44"></script>
+    <script src="script.js?v=45"></script>
     <script src="./favorites.js?v=4"></script>
     <script src="./flashcard.js?v=38"></script>
     <script src="./statistics.js?v=4"></script>
@@ -509,7 +522,7 @@
     <script src="./game/pinyin_game.js?v=3"></script>
     <script src="./game/writing_game.js?v=4"></script>
     <script src="./game/game_hub.js?v=2"></script>
-    <script src="./updater.js?v=4"></script>
+    <script src="./updater.js?v=5"></script>
     <script>
   window.GH_forceUpdateApp = function() {
     if ('caches' in window) {
@@ -534,17 +547,9 @@
   };
 
   if ("serviceWorker" in navigator) {
-    let refreshing = false;
-    const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController && !refreshing) {
-        refreshing = true;
-        window.location.reload();
-      }
-    });
-
+    // Không tự động reload giữa chừng khi Service Worker cập nhật ngầm (tránh văng/reload lại trang sau ~10s)
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js?v=49").then(reg => {
+      navigator.serviceWorker.register("./sw.js?v=50", { updateViaCache: "none" }).then(reg => {
         try { reg.update(); } catch(e) {}
       }).catch(console.warn);
     });

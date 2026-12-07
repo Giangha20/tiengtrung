@@ -5,7 +5,7 @@
  */
 (() => {
   const BUILD_KEY = 'gh_app_build';
-  const CURRENT_BUILD = 'gh_v66_20261205';
+  const CURRENT_BUILD = 'gh_v67_20261205';
   const VERSION_URL = './version.json';
 
   function isNativePlatform() {
@@ -106,39 +106,42 @@
       window.GH_REMOTE_BUILD = data.build;
 
       const storedBuild = localStorage.getItem(BUILD_KEY);
-      if (!storedBuild) {
+      if (!storedBuild || storedBuild !== CURRENT_BUILD) {
         try { localStorage.setItem(BUILD_KEY, CURRENT_BUILD); } catch(e) {}
       }
-      const localBuild = storedBuild || CURRENT_BUILD;
-      const isNew = localBuild !== data.build && data.build !== CURRENT_BUILD;
+      const isNew = data.build !== CURRENT_BUILD;
 
       if (!isNew) {
+        try { sessionStorage.removeItem('gh_updater_reload_' + data.build); } catch(e) {}
         if (manual && window.GH?.utils?.toast) window.GH.utils.toast('Bạn đang sử dụng phiên bản mới nhất! ✓', 'success');
         return;
       }
 
       // Có bản mới!
-      if (isNativePlatform()) {
-        // TRÊN APP: Hiện thông báo để người dùng ấn vào cập nhật
+      const reloadGuardKey = 'gh_updater_reload_' + data.build;
+      let alreadyAttemptedReload = false;
+      try { alreadyAttemptedReload = sessionStorage.getItem(reloadGuardKey) === '1'; } catch(e) {}
+
+      if (isNativePlatform() || (alreadyAttemptedReload && !manual)) {
+        // Trên App hoặc đã thử auto-reload 1 lần trong phiên (tránh lặp vô hạn do CDN cache): hiển thị banner cập nhật
         showAppUpdateNotification(data);
       } else {
-        // TRÊN WEB: Tự động cập nhật luôn
-        try { localStorage.setItem(BUILD_KEY, data.build); } catch(e) {}
+        // Trên Web: Chỉ tự động reload tối đa 1 lần cho mỗi bản mới
+        try {
+          sessionStorage.setItem(reloadGuardKey, '1');
+          localStorage.setItem(BUILD_KEY, data.build);
+        } catch(e) {}
+        const goReload = () => {
+          const u = new URL(window.location.href);
+          u.searchParams.set('_ghv', String(Date.now()));
+          window.location.replace(u.toString());
+        };
         if ('caches' in window) {
           caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
-            .then(() => {
-              if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistrations()
-                  .then(regs => Promise.all(regs.map(r => r.unregister())))
-                  .then(() => window.location.reload(true))
-                  .catch(() => window.location.reload(true));
-              } else {
-                window.location.reload(true);
-              }
-            })
-            .catch(() => window.location.reload(true));
+            .then(goReload)
+            .catch(goReload);
         } else {
-          window.location.reload(true);
+          goReload();
         }
       }
     } catch(err) {

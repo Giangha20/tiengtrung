@@ -105,7 +105,17 @@ app.use((req,res,next)=>{
 app.use(express.static(__dirname, {
     dotfiles: "deny",
     index: "index.html",
-    fallthrough: true
+    fallthrough: true,
+    setHeaders: (res, filePath) => {
+        const base = path.basename(filePath).toLowerCase();
+        if (base.endsWith(".html") || base === "sw.js" || base === "version.json") {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+            res.setHeader("Pragma", "no-cache");
+            res.setHeader("Expires", "0");
+        } else {
+            res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+        }
+    }
 }));
 
 /* =========================
