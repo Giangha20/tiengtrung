@@ -1,4 +1,4 @@
-const CACHE = 'gh-hsk-shell-v83';
+const CACHE = 'gh-hsk-shell-v84';
 const ASSETS = [
   './',
   './index.html',

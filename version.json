@@ -1,7 +1,7 @@
 {
-  "version": "2.4.4",
-  "build": "gh_v64_20261205",
-  "timestamp": 1764948000000,
-  "title": "Bản cập nhật v2.4.4",
-  "notes": "Sửa lỗi không viết được chữ Hán trong Luyện viết, căn chuẩn chữ & nút trên web điện thoại, phát âm tức thì không trễ và sửa màu chữ trắng khi gõ Pinyin ở chế độ sáng."
+  "version": "2.4.5",
+  "build": "gh_v65_20261205",
+  "timestamp": 1764950500000,
+  "title": "Bản cập nhật v2.4.5",
+  "notes": "Sửa lỗi trên PC không viết tiếp được nét thứ 2 trong Luyện viết (do sự kiện click sau khi nhả chuột làm reset quiz về nét đầu), bổ sung con trỏ viết và chặn kéo trình duyệt."
 }

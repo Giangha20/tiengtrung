@@ -455,8 +455,21 @@
         playAudio(ch, e.currentTarget);
       });
 
-      // Block click selects active character
-      block.addEventListener('click', () => {
+      // Ngăn kéo chọn/drag mặc định của trình duyệt PC trên ô viết chữ
+      const boxWrap = block.querySelector('.mizige-box-wrap');
+      if (boxWrap) {
+        boxWrap.addEventListener('dragstart', (e) => e.preventDefault());
+      }
+
+      // Block click selects active character (không reset nếu đang vẽ trên đúng chữ đang chọn)
+      block.addEventListener('click', (e) => {
+        const clickedCanvas = !!(e.target && e.target.closest && e.target.closest('.mizige-box-wrap'));
+        if (WP.mode === 'practice' && idx === WP.activeCharIndex && clickedCanvas) {
+          return;
+        }
+        if (WP.mode === 'guide' && clickedCanvas) {
+          setStatus('💡 Đang ở chế độ Xem Hướng Dẫn — bấm tab "✍️ Tự Luyện Viết (Có Chấm Nét)" ở trên để tập viết trực tiếp!', '');
+        }
         selectActiveChar(idx);
       });
 
@@ -557,9 +570,14 @@
   // Select active character (from user click)
   function selectActiveChar(idx) {
     if (idx < 0 || idx >= WP.currentChars.length) return;
+    const alreadyActive = idx === WP.activeCharIndex;
+    const activeQuiz = WP.writers[idx]?._quiz;
     highlightActiveChar(idx);
 
     if (WP.mode === 'practice' && !WP.quizCompletedChars.has(idx)) {
+      if (alreadyActive && activeQuiz && activeQuiz._isActive) {
+        return;
+      }
       startQuizForChar(idx);
     }
   }
