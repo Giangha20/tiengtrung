@@ -157,14 +157,19 @@
 
   function renderVisual(w) {
     if (!window.GH?.vocabImages?.resolve) return '';
-    const resolved = window.GH.vocabImages.resolve(w.word || w.hanzi, w.meaning, w.pinyin);
+    const wordText = w.word || w.hanzi;
+    const resolved = window.GH.vocabImages.resolve(wordText, w.meaning, w.pinyin, { hideAnswer: true });
     if (!resolved) return '';
 
-    if (resolved.type === 'photo') {
+    const isSvg = resolved.type !== 'photo';
+    const fallbackUrl = resolved.fallbackUrl || resolved.url || '';
+    const tagLabel = resolved.badge || resolved.role || 'TỪ VỰNG HSK';
+    if (resolved.url) {
+      const tagHtml = isSvg ? '' : `<span class="gh-fc-img-tag">${esc(tagLabel)}</span>`;
       return `
-        <div class="gh-fc-image-container">
-          <img src="${resolved.url}" alt="${esc(resolved.caption || w.word)}" class="gh-fc-img" loading="lazy" onerror="this.style.display='none';" />
-          <span class="gh-fc-img-tag">${esc(resolved.caption || w.meaning || '')}</span>
+        <div class="gh-fc-image-container${isSvg ? ' is-svg' : ''}">
+          <img src="${esc(resolved.url)}" data-fallback="${esc(fallbackUrl)}" alt="${esc(tagLabel)}" class="gh-fc-img${isSvg ? ' is-svg' : ''}" loading="eager" onerror="if(this.dataset.fallback&&this.src!==this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;this.classList.add('is-svg');this.parentElement?.classList.add('is-svg');}else{this.style.display='none';}" />
+          ${tagHtml}
         </div>
       `;
     }

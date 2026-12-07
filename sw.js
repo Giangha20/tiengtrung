@@ -1,4 +1,4 @@
-const CACHE = 'gh-hsk-shell-v84';
+const CACHE = 'gh-hsk-shell-v85';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './app.css',
   './enhancements.css',
   './enhancements.js',
+  './vocab_images.js',
   './premium_plus.css',
   './premium_plus.js',
   './learning_plus.js',

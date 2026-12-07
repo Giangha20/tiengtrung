@@ -72,7 +72,7 @@
         var isNativeApp = isCap || isCapOrigin || isStandalone;
 
         if (!isNativeApp) {
-          var GH_CURRENT_BUILD = 'gh_v65_20261205';
+          var GH_CURRENT_BUILD = 'gh_v66_20261205';
           var prevBuild = localStorage.getItem('gh_app_build');
           var hasSwController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
           if ((prevBuild && prevBuild !== GH_CURRENT_BUILD) || (!prevBuild && hasSwController)) {
@@ -117,11 +117,11 @@
     <link rel="stylesheet" href="./style.css?v=51">
     <link rel="stylesheet" href="./base.css?v=2">
     <link rel="stylesheet" href="./app.css?v=52">
-    <link rel="stylesheet" href="./enhancements.css?v=50">
+    <link rel="stylesheet" href="./enhancements.css?v=51">
     <link rel="stylesheet" href="./premium_plus.css?v=3">
     <link rel="stylesheet" href="./translation.css?v=2">
     <link rel="stylesheet" href="./pinyin_chart.css?v=4">
-    <link rel="stylesheet" href="./writing.css?v=7">
+    <link rel="stylesheet" href="./writing.css?v=8">
     <link rel="stylesheet" href="./ios-layout.css?v=1">
     <link rel="stylesheet" href="./game/game.css?v=3">
 
@@ -486,16 +486,16 @@
     <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.18.2/dist/index.js"></script>
     <script src="./utils.js?v=8"></script>
     <script src="./streak.js?v=5"></script>
-    <script src="./vocab_images.js?v=5"></script>
+    <script src="./vocab_images.js?v=6"></script>
     <script src="./progress.js?v=5"></script>
     <script src="script.js?v=44"></script>
     <script src="./favorites.js?v=4"></script>
-    <script src="./flashcard.js?v=37"></script>
+    <script src="./flashcard.js?v=38"></script>
     <script src="./statistics.js?v=4"></script>
     <script src="./settings.js?v=20"></script>
     <script src="./app.js?v=7"></script>
-    <script src="./enhancements.js?v=25"></script>
-    <script src="./learning_plus.js?v=21"></script>
+    <script src="./enhancements.js?v=26"></script>
+    <script src="./learning_plus.js?v=22"></script>
     <script src="./nav_menu.js?v=20"></script>
     <script src="./premium_plus.js?v=5"></script>
     <script src="./translation_data.js?v=3"></script>
@@ -503,13 +503,13 @@
     <script src="./pinyin_chart.js?v=4"></script>
     <script src="./hanzi-writer.min.js"></script>
     <script src="./radicals_data.js?v=2"></script>
-    <script src="./writing.js?v=10"></script>
+    <script src="./writing.js?v=11"></script>
     <script src="./game/panda_sfx.js?v=2"></script>
     <script src="./game/panda_art.js?v=2"></script>
     <script src="./game/pinyin_game.js?v=3"></script>
     <script src="./game/writing_game.js?v=4"></script>
     <script src="./game/game_hub.js?v=2"></script>
-    <script src="./updater.js?v=3"></script>
+    <script src="./updater.js?v=4"></script>
     <script>
   window.GH_forceUpdateApp = function() {
     if ('caches' in window) {

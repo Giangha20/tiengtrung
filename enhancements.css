@@ -635,6 +635,21 @@ body.dark-mode .gh-fc-image-container {
   display: block;
 }
 
+.gh-fc-image-container.is-svg {
+  background: transparent;
+  border: none;
+  height: 152px;
+  max-height: 160px;
+}
+
+.gh-fc-img.is-svg {
+  object-fit: contain;
+}
+
+.gh-fc-image-container.is-svg .gh-fc-img-tag {
+  display: none;
+}
+
 .gh-fc-img-tag {
   position: absolute;
   bottom: 6px;
@@ -970,12 +985,26 @@ body.dark-mode .gh-vocab-img-box {
   border-color: #334155;
 }
 
+.gh-vocab-img-box.is-svg {
+  background: transparent;
+  border-color: transparent;
+  height: 146px;
+}
+
 .gh-vocab-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
   transition: transform 0.3s ease;
+}
+
+.gh-vocab-img.is-svg {
+  object-fit: contain;
+}
+
+.gh-vocab-img-badge.is-svg-badge {
+  display: none;
 }
 
 .gh-vocab-img:hover {

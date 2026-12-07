@@ -241,7 +241,7 @@
                 🖼️ Hình Ảnh Minh Họa Từ Vựng
               </div>
               <div class="writing-img-container">
-                <img id="wp-vocab-img" src="" alt="Minh họa" class="writing-vocab-img" loading="lazy" />
+                <img id="wp-vocab-img" src="" alt="Minh họa" class="writing-vocab-img" loading="eager" />
                 <div class="writing-img-caption" id="wp-vocab-caption">--</div>
               </div>
             </div>
@@ -352,17 +352,40 @@
     } else if (window.GH?.vocabImages?.EXACT_IMAGE_MAP?.[word]) {
       imgInfo = {
         url: window.GH.vocabImages.EXACT_IMAGE_MAP[word].url,
-        caption: window.GH.vocabImages.EXACT_IMAGE_MAP[word].label
+        caption: window.GH.vocabImages.EXACT_IMAGE_MAP[word].label,
+        isSvg: false
       };
     }
 
     if (!imgInfo || !imgInfo.url) {
       imgInfo = {
-        url: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300" viewBox="0 0 500 300"><rect width="100%" height="100%" fill="#0f172a"/><text x="50%" y="45%" font-size="70" fill="#38bdf8" text-anchor="middle" dominant-baseline="central">${word}</text><text x="50%" y="75%" font-size="20" fill="#ffffff" text-anchor="middle">${meaning}</text></svg>`),
-        caption: `${word} (${pinyin}) : ${meaning}`
+        url: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="280" viewBox="0 0 480 280"><rect width="100%" height="100%" rx="18" fill="#0f172a"/><text x="50%" y="44%" font-size="68" fill="#38bdf8" text-anchor="middle" dominant-baseline="central">${word}</text><text x="50%" y="76%" font-size="18" fill="#ffffff" text-anchor="middle">${meaning}</text></svg>`),
+        caption: `${word} (${pinyin}) — ${meaning}`,
+        isSvg: true
       };
     }
 
+    const fallbackUrl = imgInfo.fallbackUrl || window.GH?.vocabImages?.generateSvgCard?.(word, meaning, pinyin)?.url || '';
+    if (!imgInfo.isSvg && fallbackUrl) {
+      imgEl.style.backgroundImage = `url("${fallbackUrl}")`;
+      imgEl.style.backgroundSize = 'contain';
+      imgEl.style.backgroundPosition = 'center';
+      imgEl.style.backgroundRepeat = 'no-repeat';
+    } else {
+      imgEl.style.backgroundImage = '';
+    }
+    imgEl.onload = function () {
+      if (!imgInfo.isSvg) this.style.backgroundImage = '';
+    };
+    imgEl.onerror = function () {
+      this.onerror = null;
+      this.style.backgroundImage = '';
+      if (fallbackUrl && this.src !== fallbackUrl) {
+        this.src = fallbackUrl;
+        this.classList.add('is-svg');
+      }
+    };
+    imgEl.classList.toggle('is-svg', !!imgInfo.isSvg);
     imgEl.src = imgInfo.url;
     imgEl.alt = imgInfo.caption || `${word} - ${meaning}`;
     if (capEl) capEl.textContent = imgInfo.caption || `${word} (${pinyin}) : ${meaning}`;
@@ -907,25 +930,65 @@
     const val = (input?.value || '').trim();
     if (!val) return;
 
-    // First check if word exists in current vocabulary
-    const foundIdx = WP.wordList.findIndex(item => item.word === val || (item.word && item.word.includes(val)));
-    if (foundIdx >= 0) {
-      WP.currentWordIndex = foundIdx;
+    // 1. Exact match in current HSK level (also strip parenthesized variants)
+    const exactMatchItem = (item) => {
+      if (!item || !item.word) return false;
+      if (item.word === val) return true;
+      const base = item.word.replace(/[（(][^）)]*[）)]/g, '').trim();
+      return base === val;
+    };
+
+    const exactLocalIdx = WP.wordList.findIndex(exactMatchItem);
+    if (exactLocalIdx >= 0) {
+      WP.currentWordIndex = exactLocalIdx;
       renderCurrentWord();
       return;
     }
 
-    // Otherwise render custom word
+    // 2. Exact match across ALL HSK 1-6 levels (prevents '羊' hitting '羊肉' or '手' hitting '手表')
+    let crossMatch = null;
+    if (window.hskData) {
+      for (const lvl of ['1', '2', '3', '4', '5', '6']) {
+        const list = window.hskData[lvl] || [];
+        crossMatch = list.find(exactMatchItem);
+        if (crossMatch) break;
+      }
+    }
+
+    // 3. Partial match ONLY when searching non-Hanzi (Vietnamese/pinyin meaning)
+    const isPureHanzi = /^[\u4e00-\u9fff]+$/.test(val);
+    if (!crossMatch && !isPureHanzi) {
+      const lowerVal = val.toLowerCase();
+      const partialPred = (item) =>
+        (item.word && item.word.includes(val)) ||
+        (item.meaning && item.meaning.toLowerCase().includes(lowerVal));
+      const partialIdx = WP.wordList.findIndex(partialPred);
+      if (partialIdx >= 0) {
+        WP.currentWordIndex = partialIdx;
+        renderCurrentWord();
+        return;
+      }
+      if (window.hskData) {
+        for (const lvl of ['1', '2', '3', '4', '5', '6']) {
+          const list = window.hskData[lvl] || [];
+          crossMatch = list.find(partialPred);
+          if (crossMatch) break;
+        }
+      }
+    }
+
+    // Render matched cross-level word or custom word with updated illustration
     const chars = val.replace(/[^\u4e00-\u9fa5]/g, '').split('').filter(Boolean);
     if (!chars.length) return;
 
-    WP.currentWordItem = { word: val, pinyin: '', meaning: 'Từ tự nhập' };
+    WP.currentWordItem = crossMatch ? { ...crossMatch } : { word: val, pinyin: '', meaning: 'Từ tự nhập' };
     WP.currentChars = chars;
     WP.activeCharIndex = 0;
-    document.getElementById('wp-cur-word').textContent = val;
-    document.getElementById('wp-cur-pinyin').textContent = '';
-    document.getElementById('wp-cur-meaning').textContent = 'Từ tự nhập';
+    document.getElementById('wp-cur-word').textContent = WP.currentWordItem.word;
+    document.getElementById('wp-cur-pinyin').textContent = WP.currentWordItem.pinyin || '';
+    document.getElementById('wp-cur-meaning').textContent = WP.currentWordItem.meaning || 'Từ tự nhập';
 
+    updateWordImage(WP.currentWordItem);
     renderMultiCharacterBoxes();
     renderCharSwitcher();
     selectActiveChar(0);
