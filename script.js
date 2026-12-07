@@ -37442,6 +37442,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const dark = saved === 'dark';
     document.documentElement.classList.toggle('dark-mode', dark);
     document.body.classList.toggle('dark-mode', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     updateThemeButton(dark);
 })();
 
@@ -37452,13 +37453,14 @@ function updateThemeButton(dark) {
     if (!btn) return;
     btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
     btn.setAttribute('aria-label', dark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối');
-    btn.setAttribute('title', dark ? 'Chế độ sáng' : 'Chế độ tối');
+    btn.setAttribute('title', dark ? 'Chuyển sang chế độ sáng' : 'Chế độ tối');
 }
 
 function toggleDarkMode() {
     const dark = !document.documentElement.classList.contains('dark-mode');
     document.documentElement.classList.toggle('dark-mode', dark);
     document.body.classList.toggle('dark-mode', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     localStorage.setItem('premiumChinesTheme', dark ? 'dark' : 'light');
     const checkbox = document.getElementById('input');
     if (checkbox) checkbox.checked = dark;
@@ -37477,6 +37479,7 @@ window.toggleTheme = toggleDarkMode;
         const dark = this.checked;
         document.documentElement.classList.toggle('dark-mode', dark);
         document.body.classList.toggle('dark-mode', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         localStorage.setItem('premiumChinesTheme', dark ? 'dark' : 'light');
         updateThemeButton(dark);
         if (typeof applyQuizOptionColors === 'function') applyQuizOptionColors();

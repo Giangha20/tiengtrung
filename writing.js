@@ -49,12 +49,14 @@
       }
     } catch (e) {}
 
-    // Reliable fast jsDelivr CDN
-    fetch(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(char)}.json`)
-      .then(res => {
-        if (!res.ok) throw new Error('Character data not found: ' + char);
-        return res.json();
-      })
+    const fetchFromUrl = (url) => fetch(url).then(res => {
+      if (!res.ok) throw new Error('Character data not found: ' + char);
+      return res.json();
+    });
+
+    // Reliable jsDelivr CDN with unpkg fallback
+    fetchFromUrl(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(char)}.json`)
+      .catch(() => fetchFromUrl(`https://unpkg.com/hanzi-writer-data@2.0/${encodeURIComponent(char)}.json`))
       .then(data => {
         charDataCache[char] = data;
         try { localStorage.setItem(localKey, JSON.stringify(data)); } catch (e) {}
@@ -65,6 +67,7 @@
         if (typeof onError === 'function') onError(err);
       });
   }
+  WP.loadCharData = customCharDataLoader;
 
   // Unified Audio Playback using GH_Audio
   function playAudio(text, buttonEl) {
@@ -221,8 +224,8 @@
               <button type="button" id="wp-btn-next-stroke" class="writing-action-btn">
                 ⏭ Nét sau
               </button>
-              <button type="button" id="wp-btn-hint" class="writing-action-btn success" style="display:none;" title="Viết chữ">
-                ✍️ Viết chữ
+              <button type="button" id="wp-btn-hint" class="writing-action-btn success" style="display:none;" title="Gợi ý nét tiếp theo">
+                💡 Gợi ý nét
               </button>
             </div>
           </div>
@@ -305,28 +308,30 @@
     renderCurrentWord();
   }
 
-  // Calculate balanced size for each Mǐzìgé box based on character count & screen width
+  // Calculate balanced size for each Mǐzìgé box based on character count & container width
   function calculateBoxSize(charCount) {
-    const isMobile = window.innerWidth <= 480;
-    const isTablet = window.innerWidth <= 768 && window.innerWidth > 480;
+    const w = window.innerWidth;
+    const isMobile = w <= 480;
+    const isTablet = w <= 768 && w > 480;
+    const gridEl = document.getElementById('wp-multi-grid');
+    const avail = (gridEl && gridEl.clientWidth > 120) ? gridEl.clientWidth : Math.max(240, w - 44);
 
     if (charCount <= 1) {
-      return isMobile ? 250 : 270;
+      return Math.min(270, Math.max(200, avail - 24));
     }
     if (charCount === 2) {
-      // For 2 characters (e.g. 北京):
-      // On mobile (360-414px): 140px * 2 + 10px gap = 290px (fits side-by-side in one row!)
-      // On desktop: 195px * 2 + 14px gap = 404px (sits comfortably side-by-side)
-      return isMobile ? 140 : (isTablet ? 165 : 195);
+      if (isMobile) {
+        return Math.min(165, Math.max(115, Math.floor((avail - 36) / 2)));
+      }
+      return isTablet ? 165 : 195;
     }
     if (charCount === 3) {
-      // For 3 characters (e.g. 出租车):
-      // On mobile: 100px * 3 + 12px gap = 312px (fits in 1 row!)
-      // On desktop: 150px * 3 + 24px gap = 474px (fits in 1 row!)
-      return isMobile ? 100 : (isTablet ? 125 : 150);
+      if (isMobile) {
+        return Math.min(132, Math.max(104, Math.floor((avail - 40) / 2)));
+      }
+      return isTablet ? 125 : 150;
     }
-    // For 4+ characters (e.g. 公共汽车):
-    return isMobile ? 130 : 140;
+    return isMobile ? Math.min(132, Math.max(108, Math.floor((avail - 40) / 2))) : 140;
   }
 
   // Render the current word and ALL of its characters simultaneously
@@ -413,8 +418,8 @@
     // Render character switcher tabs in details card
     renderCharSwitcher();
 
-    // Load active character details
-    selectActiveChar(0);
+    // Highlight active character details without re-triggering quiz start
+    highlightActiveChar(0);
   }
 
   // Render the simultaneous Mǐzìgé boxes for each character
@@ -489,7 +494,7 @@
             }
           }).catch(() => {
             const badge = document.getElementById(`wp-badge-${idx}`);
-            if (badge) badge.textContent = `Chữ Hán`;
+            if (badge) badge.textContent = `Cần mạng tải nét`;
           });
 
         } catch (err) {
@@ -531,27 +536,29 @@
     });
   }
 
-  // Select active character
-  function selectActiveChar(idx) {
+  // Update visual selection & stroke/radical sidebar ONLY (never recurses into quiz)
+  function highlightActiveChar(idx) {
     if (idx < 0 || idx >= WP.currentChars.length) return;
     WP.activeCharIndex = idx;
     const ch = WP.currentChars[idx];
 
-    // Update block active styling
     document.querySelectorAll('.mizige-char-block').forEach((b, i) => {
       b.classList.toggle('active', i === idx);
     });
 
-    // Update switcher tab active styling
     document.querySelectorAll('.writing-char-switch-tab').forEach((t, i) => {
       t.classList.toggle('active', i === idx);
     });
 
-    // Update radical & strokes
     const data = WP.charDataList[idx] || null;
     updateRadicalAndStrokes(ch, data);
+  }
 
-    // If in practice mode and not completed, focus quiz on this writer
+  // Select active character (from user click)
+  function selectActiveChar(idx) {
+    if (idx < 0 || idx >= WP.currentChars.length) return;
+    highlightActiveChar(idx);
+
     if (WP.mode === 'practice' && !WP.quizCompletedChars.has(idx)) {
       startQuizForChar(idx);
     }
@@ -703,16 +710,23 @@
 
   // Start quiz on a specific character
   function startQuizForChar(idx) {
-    selectActiveChar(idx);
+    highlightActiveChar(idx);
     const ch = WP.currentChars[idx];
     const writer = WP.writers[idx];
     if (!writer) return;
+
+    WP.writers.forEach((w, wi) => {
+      if (w && wi !== idx) {
+        try { w.cancelQuiz(); } catch (e) {}
+      }
+    });
 
     setStatus(`✍️ Hãy viết chữ ${idx + 1}/${WP.currentChars.length}: ${ch}`);
     const badge = document.getElementById(`wp-badge-${idx}`);
     if (badge) badge.textContent = '✍️ Đang viết';
 
-    writer.cancelQuiz();
+    try { writer.cancelQuiz(); } catch (e) {}
+    try { writer.showOutline(); } catch (e) {}
     writer.quiz({
       onCorrectStroke: function(strokeData) {
         setStatus(`✅ Nét ${strokeData.strokeNum + 1} của chữ ${ch} chính xác!`, 'correct');

@@ -283,7 +283,8 @@
         drawingColor: '#2563eb',
         drawingWidth: Math.max(5, Math.round(boxSize * 0.075)),
         showOutline: true,
-        showCharacter: false // Hidden so player practices from memory
+        showCharacter: false, // Hidden so player practices from memory
+        ...(window.GH_Writing?.loadCharData ? { charDataLoader: window.GH_Writing.loadCharData } : {})
       });
 
       STATE.writer = writer;

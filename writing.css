@@ -231,10 +231,10 @@
 /* Mode Switcher Tabs */
 .writing-mode-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   border-bottom: 2px solid var(--border-color, #e2e8f0);
-  padding-bottom: 8px;
-  overflow-x: auto;
+  padding-bottom: 10px;
 }
 
 .writing-mode-tab {
@@ -248,8 +248,10 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   transition: all 0.15s ease;
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
@@ -273,8 +275,8 @@
 
 @media (max-width: 860px) {
   .writing-workspace {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
   }
 }
 
@@ -328,27 +330,33 @@
 }
 
 .mizige-char-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px;
   width: 100%;
   padding: 0 4px;
   box-sizing: border-box;
 }
 
 .mizige-char-order {
-  font-size: 0.8rem;
+  justify-self: start;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #64748b;
+  white-space: nowrap;
 }
 
 .mizige-char-hanzi {
+  justify-self: center;
+  text-align: center;
   font-size: 1.15rem;
   font-weight: 800;
   color: #1e293b;
 }
 
 .mizige-char-audio-btn {
+  justify-self: end;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -364,6 +372,7 @@
 
 /* Ô Viết Chữ Hán - Lưới Ô Ly Nhỏ Chuẩn Vở Tập Viết */
 .mizige-box-wrap {
+  box-sizing: content-box !important;
   position: relative;
   isolation: isolate; /* Cách ly stacking context, đảm bảo nét chữ z-index: 2 luôn nằm trên nền z-index: 1 */
   border: 2.5px solid #ef4444; /* Khung đỏ truyền thống của vở tập viết */
@@ -371,9 +380,14 @@
   background: #fffdfa; /* Nền giấy tập ấm áp */
   overflow: hidden;
   box-shadow: inset 0 0 10px rgba(0,0,0,0.03);
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Đảm bảo chữ Hán và các nét viết LUÔN nằm trên lớp lưới nền (KHÔNG bao giờ bị lưới đè lên chữ) */
@@ -381,6 +395,11 @@
   position: relative;
   z-index: 2;
   display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none !important;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Lưới các ô ly nhỏ chuẩn vở tập viết (nằm chìm bên dưới ở z-index: 1, KHÔNG đè lên chữ) */
@@ -595,6 +614,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 12px;
 }
 
@@ -791,19 +812,77 @@
 /* ==============================================================
    RESPONSIVE DESIGN FOR BOTH MOBILE AND DESKTOP
    ============================================================== */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .writing-container {
-    padding: 10px 10px 40px;
-    gap: 14px;
+    padding: 10px 8px 40px;
+    gap: 12px;
+  }
+  .writing-head,
+  .writing-word-bar,
+  .writing-canvas-card,
+  .writing-details-card,
+  .writing-radical-box,
+  .writing-strokes-box,
+  .writing-image-box {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
   .writing-head-titles h2 {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
+  }
+  .writing-top-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .writing-word-bar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .writing-word-info {
+    width: 100%;
+    align-items: center;
+    gap: 8px;
   }
   .writing-cur-word {
-    font-size: 1.65rem;
+    font-size: 1.6rem;
   }
   .writing-cur-pinyin {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
+  }
+  .writing-cur-meaning {
+    max-width: 100%;
+  }
+  .writing-nav-controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .writing-nav-btn {
+    padding: 7px 10px;
+    font-size: 0.84rem;
+  }
+  .writing-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow-x: visible;
+    padding-bottom: 10px;
+  }
+  .writing-mode-tab {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+  .writing-mode-tab:nth-child(3) {
+    grid-column: 1 / -1;
   }
   .writing-search-input {
     width: 120px;
@@ -818,7 +897,26 @@
     gap: 8px;
   }
   .mizige-char-block {
-    padding: 5px;
+    padding: 6px;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .writing-canvas-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .writing-action-btn {
+    width: 100%;
+    min-height: 42px;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    box-sizing: border-box;
+  }
+  #wp-btn-hint {
+    grid-column: 1 / -1;
   }
 }
 
@@ -878,4 +976,52 @@ body.dark-mode .writing-vocab-img {
 body.dark-mode .writing-img-caption {
   color: #38bdf8;
   background: rgba(56, 189, 248, 0.12);
+}
+
+body.dark-mode .writing-word-bar,
+body.dark-mode .writing-canvas-card,
+body.dark-mode .writing-radical-box,
+body.dark-mode .writing-strokes-box,
+body.dark-mode .writing-char-switcher,
+body.dark-mode .writing-radicals-view {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+body.dark-mode .writing-head-titles h2,
+body.dark-mode .writing-cur-word,
+body.dark-mode .writing-box-title,
+body.dark-mode .writing-radical-name,
+body.dark-mode .stroke-info b,
+body.dark-mode .writing-rad-text b {
+  color: #f8fafc;
+}
+
+body.dark-mode .writing-head-titles p,
+body.dark-mode .writing-cur-meaning,
+body.dark-mode .writing-radical-meaning,
+body.dark-mode .stroke-info span,
+body.dark-mode .writing-rad-text span {
+  color: #94a3b8;
+}
+
+body.dark-mode .mizige-char-block,
+body.dark-mode .writing-nav-btn,
+body.dark-mode .writing-action-btn:not(.primary):not(.success),
+body.dark-mode .writing-char-switch-tab:not(.active),
+body.dark-mode .writing-stroke-chip:not(.active),
+body.dark-mode .writing-rad-item {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.dark-mode .mizige-char-hanzi {
+  color: #f8fafc;
+}
+
+body.dark-mode .mizige-char-block.active {
+  background: rgba(37, 99, 235, 0.2);
+  border-color: #3b82f6;
 }

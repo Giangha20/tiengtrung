@@ -653,21 +653,31 @@ section h2 {
 }
 
 
-/* Ô nhập — Uiverse.io by cohencoo */
+/* Ô nhập — tương thích rõ nét ở cả Chế độ Sáng & Chế độ Tối */
 .input {
   border-radius: 10px;
   outline: 2px solid #FEBF00;
   border: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-  background-color: #e2e2e2;
+  background-color: #ffffff;
+  color: #0f172a;
+  -webkit-text-fill-color: #0f172a;
+  caret-color: #0f172a;
   outline-offset: 3px;
   padding: 10px 1rem;
   transition: 0.25s;
 }
 
+.input::placeholder {
+  color: #64748b;
+  -webkit-text-fill-color: #64748b;
+}
+
 .input:focus {
   outline-offset: 5px;
-  background-color: #fff
+  background-color: #ffffff;
+  color: #0f172a;
+  -webkit-text-fill-color: #0f172a;
 }
 
 
@@ -2817,8 +2827,11 @@ body.dark-mode .vocab-search-box input,
 body.dark-mode #vocab-search,
 body.dark-mode main input[type="text"],
 body.dark-mode main input[type="search"] {
+  color-scheme: dark;
   background: #14263b !important;
   color: #edf5ff !important;
+  -webkit-text-fill-color: #edf5ff !important;
+  caret-color: #edf5ff !important;
   border-color: #2b4057 !important;
 }
 body.dark-mode #list-mode #vocab-search {

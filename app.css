@@ -398,11 +398,46 @@ body.dark-mode .nav-pill:hover {
   }
 }
 
+html {
+  color-scheme: light;
+}
+
+html.dark-mode, body.dark-mode {
+  color-scheme: dark;
+}
+
+html:not(.dark-mode) #typing-input,
+html:not(.dark-mode) #typing-mode .input,
+html:not(.dark-mode) main input[type="text"],
+html:not(.dark-mode) main input[type="search"],
+html:not(.dark-mode) #vocab-search {
+  color-scheme: light;
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  background-color: #ffffff;
+}
+
+#typing-mode .flashcard {
+  margin: 6px auto 14px !important;
+  padding: 24px 20px !important;
+}
+
+#typing-mode .input-area {
+  margin-bottom: 10px;
+}
+
+html:not(.dark-mode) #typing-input::placeholder,
+html:not(.dark-mode) main input::placeholder {
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+}
+
 /* ==========================================================================
    UNIVERSAL BOTTOM TASKBAR (#app-bottom-nav) - ICON ONLY (WEB & APP)
    ========================================================================== */
 body {
-  padding-bottom: 84px !important;
+  padding-bottom: 108px !important;
 }
 
 #app-bottom-nav {
@@ -494,7 +529,7 @@ body {
 
 @media (max-width: 768px) {
   body {
-    padding-bottom: 74px !important;
+    padding-bottom: 92px !important;
   }
 
   #app-bottom-nav {

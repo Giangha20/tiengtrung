@@ -31,6 +31,27 @@
   let sharedAudio = null;
   let playSeq = 0;
   let activeFallbackTimer = null;
+  let activeSpeechWatchdog = null;
+  let cachedVoices = [];
+
+  function refreshVoices() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.speechSynthesis.getVoices === 'function') {
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (Array.isArray(list) && list.length) {
+          cachedVoices = list;
+        }
+      } catch (e) {}
+    }
+    return cachedVoices;
+  }
+
+  refreshVoices();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+    try {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    } catch (e) {}
+  }
 
   function getSharedAudio() {
     if (!sharedAudio && typeof Audio !== 'undefined') {
@@ -50,16 +71,22 @@
       clearTimeout(activeFallbackTimer);
       activeFallbackTimer = null;
     }
+    if (activeSpeechWatchdog) {
+      clearTimeout(activeSpeechWatchdog);
+      activeSpeechWatchdog = null;
+    }
     const a = getSharedAudio();
-    if (a) {
+    if (a && !a.paused) {
       try {
         a.pause();
         a.currentTime = 0;
       } catch (e) {}
     }
-    if ('speechSynthesis' in window) {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
       } catch (e) {}
     }
   }
@@ -146,47 +173,78 @@
         if (typeof options.onEnd === 'function') options.onEnd();
       };
 
-      // Native SpeechSynthesis (dự phòng offline)
-      const trySpeechSynth = () => {
-        if (thisSeq !== playSeq) return;
+      const trySpeechSynth = (onSpeechFail) => {
+        if (thisSeq !== playSeq) return false;
         if ('speechSynthesis' in window) {
           try {
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.resume();
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
             const u = new SpeechSynthesisUtterance(text);
             u.lang = 'zh-CN';
             u.rate = speechRate;
-            const voices = window.speechSynthesis.getVoices() || [];
-            const zhVoice = voices.find(v => v.lang === 'zh-CN' || v.lang === 'zh_CN')
-                         || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('zh-cn'))
-                         || voices.find(v => v.lang && (v.lang.includes('zh') || v.lang.includes('cmn')));
+            const voices = refreshVoices();
+            const zhVoice = voices.find(v => /^(zh-cn|zh_cn|cmn-hans|zh-hans)/i.test(v.lang || ''))
+                         || voices.find(v => /^(zh|cmn|yue)/i.test(v.lang || ''))
+                         || voices.find(v => /chinese|mandarin|普通话|中文/i.test(v.name || ''));
             if (zhVoice) u.voice = zhVoice;
-            u.onend = () => { if (thisSeq === playSeq) onDone(); };
-            u.onerror = () => { if (thisSeq === playSeq) onDone(); };
+
+            let started = false;
+            const clearWatch = () => {
+              if (activeSpeechWatchdog) {
+                clearTimeout(activeSpeechWatchdog);
+                activeSpeechWatchdog = null;
+              }
+            };
+            u.onstart = () => {
+              if (thisSeq !== playSeq) return;
+              started = true;
+              clearWatch();
+            };
+            u.onend = () => {
+              clearWatch();
+              if (thisSeq === playSeq) onDone();
+            };
+            u.onerror = () => {
+              clearWatch();
+              if (thisSeq !== playSeq) return;
+              if (typeof onSpeechFail === 'function') onSpeechFail();
+              else onDone();
+            };
+
             window.speechSynthesis.speak(u);
-            return;
+
+            if (typeof onSpeechFail === 'function') {
+              clearWatch();
+              activeSpeechWatchdog = setTimeout(() => {
+                if (thisSeq !== playSeq || started) return;
+                if (!window.speechSynthesis.speaking) {
+                  try { window.speechSynthesis.cancel(); } catch (e) {}
+                  onSpeechFail();
+                }
+              }, 650);
+            }
+            return true;
           } catch (e) {}
         }
-        onDone();
+        if (typeof onSpeechFail === 'function') onSpeechFail();
+        else onDone();
+        return false;
       };
 
-      // URL Sources:
-      // Primary: Google Translate TTS (chuẩn Mandarin quốc tế, mượt mà cả từ ngắn lẫn câu dài)
+      // URL Sources (dự phòng khi thiết bị không có bộ phát âm tiếng Trung bản địa)
       const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text)}`;
-      // Secondary: Baidu Translate TTS (chuẩn Bắc Kinh)
       const baiduUrl = `https://fanyi.baidu.com/gettts?lan=zh&text=${encodeURIComponent(text)}&spd=5&source=web`;
 
-      const audio = getSharedAudio();
-      if (!audio) {
-        trySpeechSynth();
-        return;
-      }
-
-      audio.playbackRate = playbackRate;
-
-      // Hàm phát một URL âm thanh, bảo đảm 1 giọng duy nhất
+      // Hàm phát một URL âm thanh với timeout ngắn (1400ms) tránh bị trễ lâu
       const playUrl = (url, nextFallback) => {
         if (thisSeq !== playSeq) return;
+        const audio = getSharedAudio();
+        if (!audio) {
+          nextFallback();
+          return;
+        }
+        audio.playbackRate = playbackRate;
 
         let hasStarted = false;
         const cancelTimer = () => {
@@ -228,7 +286,6 @@
           nextFallback();
         };
 
-        // Fallback timer nếu URL bị treo hoặc quá lâu không tải được
         cancelTimer();
         activeFallbackTimer = setTimeout(() => {
           if (thisSeq !== playSeq) return;
@@ -237,7 +294,7 @@
             return;
           }
           nextFallback();
-        }, 4000);
+        }, 1400);
 
         try {
           audio.src = url;
@@ -245,7 +302,6 @@
           if (p && typeof p.catch === 'function') {
             p.catch(err => {
               if (thisSeq !== playSeq) return;
-              // Nếu play() bị gián đoạn do click mới, không fallback
               if (err && err.name === 'AbortError') return;
               cancelTimer();
               nextFallback();
@@ -257,12 +313,22 @@
         }
       };
 
-      // Ưu tiên 1: Google TTS -> Nếu lỗi chuyển Ưu tiên 2: Baidu TTS -> Nếu lỗi chuyển Dự phòng 3: SpeechSynthesis
-      playUrl(googleUrl, () => {
-        playUrl(baiduUrl, () => {
-          trySpeechSynth();
+      const playRemoteTts = () => {
+        playUrl(googleUrl, () => {
+          playUrl(baiduUrl, () => {
+            trySpeechSynth();
+          });
         });
-      });
+      };
+
+      // Ưu tiên phát TỨC THÌ (0ms delay) bằng Web SpeechSynthesis nếu máy hỗ trợ tiếng Trung
+      const voices = refreshVoices();
+      const hasAnyZhVoice = voices.some(v => /^(zh|cmn|yue)/i.test(v.lang || '') || /chinese|mandarin|普通话|中文/i.test(v.name || ''));
+      if ('speechSynthesis' in window && (hasAnyZhVoice || voices.length === 0)) {
+        trySpeechSynth(() => playRemoteTts());
+      } else {
+        playRemoteTts();
+      }
     }
   };
 

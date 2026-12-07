@@ -1,7 +1,7 @@
 {
-  "version": "2.4.3",
-  "build": "gh_v63_20261205",
-  "timestamp": 1764943800000,
-  "title": "Bản cập nhật v2.4.3",
-  "notes": "Sửa lỗi gõ Pinyin/Hán tự cho 哪儿 và âm ü/nhi hóa, khắc phục lỗi điều hướng, gợi ý viết nét Hán tự, Bảng chữ cái Pinyin CSS/vận mẫu iao, đồng bộ tiến trình và tối ưu khởi động."
+  "version": "2.4.4",
+  "build": "gh_v64_20261205",
+  "timestamp": 1764948000000,
+  "title": "Bản cập nhật v2.4.4",
+  "notes": "Sửa lỗi không viết được chữ Hán trong Luyện viết, căn chuẩn chữ & nút trên web điện thoại, phát âm tức thì không trễ và sửa màu chữ trắng khi gõ Pinyin ở chế độ sáng."
 }

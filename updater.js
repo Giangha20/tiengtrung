@@ -5,7 +5,7 @@
  */
 (() => {
   const BUILD_KEY = 'gh_app_build';
-  const CURRENT_BUILD = 'gh_v63_20261205';
+  const CURRENT_BUILD = 'gh_v64_20261205';
   const VERSION_URL = './version.json';
 
   function isNativePlatform() {
