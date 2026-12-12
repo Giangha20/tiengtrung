@@ -125,9 +125,14 @@
 
         const next = { ...progressCache, ...patch, updatedAt: new Date().toISOString() };
         progressCache = next;
+        // Only the streak module may write `streak`. Other writers omit it so a stale
+        // cached streak on this device never overwrites a newer one from another device
+        // (set+merge keeps the existing progress.streak when the key is absent).
+        const payload = { ...next };
+        if (!Object.prototype.hasOwnProperty.call(patch, 'streak')) delete payload.streak;
         try {
             await db.collection('users').doc(currentUser.uid).set({
-                progress: next,
+                progress: payload,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
             return true;
@@ -315,9 +320,11 @@
                     } catch (error) {
                         console.warn('Khởi tạo tiến trình online thất bại:', error);
                     }
+                    watchRemoteStreak(currentUser);
                 } else {
                     progressCache = {};
                     progressLoaded = false;
+                    watchRemoteStreak(null);
                 }
 
                 // Phát sự kiện SAU KHI đã tải xong dữ liệu tiến trình từ Firestore
@@ -333,6 +340,25 @@
             window.ghFirebaseConfigured = false;
             window.ghAuthReadyResolve(null);
         }
+    }
+
+    // Live cross-device streak sync: when another device writes progress.streak,
+    // update the cache here and let streak.js merge it.
+    let unsubscribeStreak = null;
+    function watchRemoteStreak(user) {
+        if (unsubscribeStreak) { try { unsubscribeStreak(); } catch (e) {} unsubscribeStreak = null; }
+        if (!user || !db) return;
+        let lastSeen = JSON.stringify(progressCache?.streak || null);
+        unsubscribeStreak = db.collection('users').doc(user.uid).onSnapshot(snap => {
+            if (snap.metadata?.hasPendingWrites) return;
+            const remote = snap.data()?.progress?.streak;
+            if (!remote || typeof remote !== 'object') return;
+            const sig = JSON.stringify(remote);
+            if (sig === lastSeen) return;
+            lastSeen = sig;
+            progressCache = { ...progressCache, streak: remote };
+            window.dispatchEvent(new CustomEvent('gh-streak-remote', { detail: { streak: remote } }));
+        }, err => console.warn('Streak listener:', err));
     }
 
     async function sendPasswordReset(email) {
@@ -427,13 +453,24 @@
         }
     }
 
+    // Public display name: never expose the full email address on the shared leaderboard.
+    function publicName(name) {
+        let n = String(name || '').trim();
+        if (!n && currentUser) n = String(currentUser.displayName || '').trim();
+        if (!n && currentUser?.email) n = currentUser.email.split('@')[0];
+        if (n.includes('@')) n = n.split('@')[0];
+        return (n || 'Học viên').slice(0, 40);
+    }
+
     async function saveLeaderboard(entry) {
         if (!currentUser || !db || !entry) return false;
         try {
+            const photo = String(entry.photoURL || '');
             const payload = {
                 uid: currentUser.uid,
-                displayName: entry.displayName || currentUser.displayName || currentUser.email || 'Học viên',
-                photoURL: entry.photoURL || '',
+                displayName: publicName(entry.displayName),
+                photoURL: photo.length <= 300000 ? photo : '',
+                streak: Math.max(0, Number(entry.streak) || 0),
                 weeklyXp: Number(entry.weeklyXp) || 0,
                 monthlyXp: Number(entry.monthlyXp) || 0,
                 weekKey: entry.weekKey || '',
@@ -453,10 +490,25 @@
     async function getLeaderboard(periodName = 'week') {
         if (!db) return [];
         try {
-            const field = periodName === 'month' ? 'monthlyXp' : 'weeklyXp';
-            const snap = await db.collection('leaderboard').orderBy(field, 'desc').limit(50).get();
+            const isMonth = periodName === 'month';
+            const field = isMonth ? 'monthlyXp' : 'weeklyXp';
+            const keyField = isMonth ? 'monthKey' : 'weekKey';
+            const keys = window.GH?.progress?.periodKeys?.() || {};
+            const currentKey = isMonth ? keys.monthKey : keys.weekKey;
+            // Read every account row (not only those with XP) so all users' names are shown.
+            const snap = await db.collection('leaderboard').limit(500).get();
             const rows = [];
-            snap.forEach(doc => rows.push({ uid: doc.id, ...doc.data() }));
+            snap.forEach(doc => {
+                const d = doc.data() || {};
+                const stale = currentKey && d[keyField] && d[keyField] !== currentKey;
+                rows.push({
+                    uid: doc.id,
+                    ...d,
+                    displayName: (String(d.displayName || '').split('@')[0].trim() || 'Học viên').slice(0, 40),
+                    [field]: stale ? 0 : (Number(d[field]) || 0)
+                });
+            });
+            rows.sort((a, b) => (b[field] - a[field]) || ((Number(b.level) || 1) - (Number(a.level) || 1)) || String(a.displayName).localeCompare(String(b.displayName), 'vi'));
             return rows;
         } catch (e) {
             console.warn('getLeaderboard non-fatal error:', e);

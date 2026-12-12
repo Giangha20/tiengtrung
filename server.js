@@ -563,6 +563,120 @@ app.post("/api/reset-password-with-otp", otpRateLimit, async (req, res) => {
 });
 
 
+/* =========================
+   PUBLIC LEADERBOARD - every registered account (name, avatar, XP, streak)
+   Uses Firebase Admin, so it works regardless of Firestore client rules.
+   Requires a valid Firebase ID token (signed-in users only).
+   ========================= */
+let leaderboardCache = { at: 0, rows: null };
+
+function publicDisplayName(data, authUser) {
+    const pick = [data?.displayName, data?.username, data?.progress?.displayName, authUser?.displayName]
+        .map(v => String(v || "").trim())
+        .find(Boolean);
+    if (pick) return (pick.includes("@") ? pick.split("@")[0] : pick).slice(0, 40);
+    // Never expose a full email address: show a masked prefix instead.
+    const local = String(authUser?.email || data?.email || "").split("@")[0];
+    return local ? (local.slice(0, 3) + "***") : "Học viên";
+}
+
+function pickPhoto(...candidates) {
+    for (const c of candidates) {
+        const v = String(c || "");
+        if (!v) continue;
+        if (v.startsWith("data:") && v.length > 80000) continue; // keep the response small
+        return v;
+    }
+    return "";
+}
+
+app.get("/api/leaderboard", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!firebaseReady || !firebaseAuth) {
+        return res.status(503).json({ success: false, error: "Firebase Admin chưa được cấu hình." });
+    }
+    const header = String(req.headers.authorization || "");
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    if (!token) return res.status(401).json({ success: false, error: "Cần đăng nhập." });
+    try {
+        await firebaseAuth.verifyIdToken(token);
+    } catch (e) {
+        return res.status(401).json({ success: false, error: "Phiên đăng nhập không hợp lệ." });
+    }
+
+    try {
+        if (leaderboardCache.rows && Date.now() - leaderboardCache.at < 15000) {
+            return res.json({ success: true, rows: leaderboardCache.rows });
+        }
+        const db = admin.firestore();
+        const [usersSnap, boardSnap] = await Promise.all([
+            db.collection("users").select(
+                "displayName", "username", "photoURL", "avatarUrl", "email",
+                "progress.displayName", "progress.photoURL",
+                "progress.learningEngine.xp", "progress.learningEngine.level",
+                "progress.learningEngine.highestLevel", "progress.learningEngine.leaderboard",
+                "progress.streak"
+            ).limit(3000).get(),
+            db.collection("leaderboard").limit(3000).get().catch(() => null)
+        ]);
+
+        const authUsers = new Map();
+        try {
+            let pageToken;
+            do {
+                const page = await firebaseAuth.listUsers(1000, pageToken);
+                page.users.forEach(u => { if (!u.disabled) authUsers.set(u.uid, u); });
+                pageToken = page.pageToken;
+            } while (pageToken && authUsers.size < 5000);
+        } catch (e) {
+            console.warn("listUsers:", e.message);
+        }
+
+        const userDocs = new Map();
+        usersSnap.forEach(d => userDocs.set(d.id, d.data() || {}));
+        const boardDocs = new Map();
+        if (boardSnap) boardSnap.forEach(d => boardDocs.set(d.id, d.data() || {}));
+
+        const uids = new Set([...authUsers.keys(), ...userDocs.keys(), ...boardDocs.keys()]);
+        const rows = [];
+        for (const uid of uids) {
+            const au = authUsers.get(uid);
+            if (authUsers.size && !au) continue; // deleted/disabled account
+            const data = userDocs.get(uid) || {};
+            const board = boardDocs.get(uid) || {};
+            const le = data.progress?.learningEngine || {};
+            const lb = le.leaderboard || {};
+
+            // Prefer the most recent period record between progress and leaderboard row.
+            const weekA = { key: lb.weekKey || "", xp: Number(lb.weeklyXp) || 0 };
+            const weekB = { key: board.weekKey || "", xp: Number(board.weeklyXp) || 0 };
+            const week = weekA.key === weekB.key ? { key: weekA.key, xp: Math.max(weekA.xp, weekB.xp) } : (weekA.key > weekB.key ? weekA : weekB);
+            const monA = { key: lb.monthKey || "", xp: Number(lb.monthlyXp) || 0 };
+            const monB = { key: board.monthKey || "", xp: Number(board.monthlyXp) || 0 };
+            const mon = monA.key === monB.key ? { key: monA.key, xp: Math.max(monA.xp, monB.xp) } : (monA.key > monB.key ? monA : monB);
+
+            const st = data.progress?.streak || {};
+            rows.push({
+                uid,
+                displayName: publicDisplayName({ ...data, displayName: data.displayName || board.displayName }, au),
+                photoURL: pickPhoto(data.photoURL, data.avatarUrl, data.progress?.photoURL, board.photoURL, au?.photoURL),
+                xp: Math.max(0, Number(le.xp) || 0),
+                level: Math.max(1, Number(le.level) || 0, Number(board.level) || 0),
+                highestLevel: Math.max(1, Number(le.highestLevel) || 0, Number(board.highestLevel) || 0),
+                weekKey: week.key, weeklyXp: week.xp,
+                monthKey: mon.key, monthlyXp: mon.xp,
+                streak: { current: Math.max(0, Number(st.current) || Number(board.streak) || 0), lastDate: st.lastDate || null }
+            });
+        }
+
+        leaderboardCache = { at: Date.now(), rows };
+        return res.json({ success: true, rows });
+    } catch (error) {
+        console.error("Leaderboard error:", error);
+        return res.status(500).json({ success: false, error: "Không tải được bảng xếp hạng." });
+    }
+});
+
 // Fallback static and index.html serving for Vercel serverless environment (Express 5 compatible)
 app.use((req, res, next) => {
     if (req.method !== "GET") return next();

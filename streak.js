@@ -94,6 +94,19 @@
   }
 
   function activity() {
+    // Merge the latest known cloud streak first so this device never writes a stale value.
+    try {
+      const user = window.ghAuth?.getUser?.();
+      const cloud = user ? window.ghAuth?.getProgress?.()?.streak : null;
+      const owner = localStorage.getItem('gh_streak_owner_uid');
+      if (user && owner && owner !== user.uid) {
+        save({ current: 0, best: 0, lastDate: null });
+      }
+      if (user) localStorage.setItem('gh_streak_owner_uid', user.uid);
+      if (cloud && typeof cloud === 'object') {
+        save(mergeStreaks(JSON.parse(localStorage.getItem(KEY) || '{}'), cloud));
+      }
+    } catch (e) {}
     let s = calc();
     const today = getTodayKey();
     const yesterday = getYesterdayKey();
@@ -126,7 +139,7 @@
 
     // Sync online via Firebase
     if (window.ghAuth?.saveProgress) {
-      window.ghAuth.saveProgress({ streak: s }).catch(() => {});
+      window.ghAuth.saveProgress({ streak: { current: s.current, best: s.best, lastDate: s.lastDate } }).catch(() => {});
     }
 
     window.dispatchEvent(new CustomEvent('gh-streak-updated', { detail: s }));
@@ -197,6 +210,8 @@
   GH.streak = {
     get: calc,
     activity,
+    tick: activity,
+    hydrate,
     render,
     showCelebration
   };
@@ -207,40 +222,87 @@
   window.initStudyStreak = () => render();
   window.showStreakCelebration = showCelebration;
 
-  function hydrate() {
+  const OWNER_KEY = 'gh_streak_owner_uid';
+
+  function normalize(s) {
+    return {
+      current: Math.max(0, Number(s?.current) || 0),
+      best: Math.max(0, Number(s?.best) || 0),
+      lastDate: s?.lastDate || null
+    };
+  }
+
+  // Current streak value that is still alive today (0 if a day was missed).
+  function alive(s) {
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    return (s.lastDate === today || s.lastDate === yesterday) ? s.current : 0;
+  }
+
+  // Merge two streak records (this device + cloud) into one consistent record.
+  function mergeStreaks(aRaw, bRaw) {
+    const a = normalize(aRaw), b = normalize(bRaw);
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    const best = Math.max(a.best, b.best, a.current, b.current);
+    if (!a.lastDate && !b.lastDate) return { current: 0, best, lastDate: null };
+    const newer = (a.lastDate || '') >= (b.lastDate || '') ? a : b;
+    const older = newer === a ? b : a;
+    let current;
+    if (newer.lastDate === older.lastDate) {
+      current = Math.max(newer.current, older.current);
+    } else if (newer.lastDate === today && older.lastDate === yesterday) {
+      // Studied yesterday on one device and today on another: chain continues.
+      current = Math.max(newer.current, older.current + 1);
+    } else {
+      current = newer.current;
+    }
+    if (alive({ current, lastDate: newer.lastDate }) === 0) current = 0;
+    return { current, best: Math.max(best, current), lastDate: newer.lastDate };
+  }
+
+  function sameStreak(x, y) {
+    const a = normalize(x), b = normalize(y);
+    return a.current === b.current && a.best === b.best && a.lastDate === b.lastDate;
+  }
+
+  function hydrate(remoteOverride) {
     try {
+      const user = window.ghAuth?.getUser?.();
+      if (!user) return;
       const p = window.ghAuth?.getProgress?.() || {};
-      const cloud = p.streak;
-      if (cloud && typeof cloud === 'object') {
-        const local = calc();
-        const today = getTodayKey();
-        const yesterday = getYesterdayKey();
-        const cloudValidCurrent = (cloud.lastDate === today || cloud.lastDate === yesterday)
-          ? (Number(cloud.current) || 0)
-          : 0;
-        const current = Math.max(cloudValidCurrent, Number(local.current) || 0);
-        const best = Math.max(Number(cloud.best) || 0, Number(local.best) || 0, current);
-        const lastDate = (cloud.lastDate && cloud.lastDate >= (local.lastDate || '')) ? cloud.lastDate : local.lastDate;
-        const merged = { ...local, ...cloud, current, best, lastDate };
-        save(merged);
-        render();
+      const cloud = (remoteOverride && typeof remoteOverride === 'object') ? remoteOverride
+        : (p.streak && typeof p.streak === 'object' ? p.streak : null);
+
+      // Local data that belongs to a different account must not leak into this one.
+      let owner = null;
+      try { owner = localStorage.getItem(OWNER_KEY); } catch (e) {}
+      const localBelongsToUser = !owner || owner === user.uid;
+      const stored = normalize(JSON.parse(localStorage.getItem(KEY) || '{}'));
+      const local = localBelongsToUser ? stored : { current: 0, best: 0, lastDate: null };
+
+      const merged = cloud ? mergeStreaks(local, cloud) : local;
+      save(merged);
+      try { localStorage.setItem(OWNER_KEY, user.uid); } catch (e) {}
+      render();
+
+      // Push the merged result back so every device converges to the same value.
+      if (!cloud || !sameStreak(merged, cloud)) {
+        window.ghAuth?.saveProgress?.({ streak: merged })?.catch?.(() => {});
       }
+      window.dispatchEvent(new CustomEvent('gh-streak-updated', { detail: calc() }));
     } catch (e) {
       console.warn('Streak hydrate error:', e);
     }
   }
 
   // Render on initial load without falsely advancing streak
-  window.addEventListener('DOMContentLoaded', () => {
-    hydrate();
-    render();
-  });
-  window.addEventListener('gh-auth-ready', () => {
-    hydrate();
-    render();
-  });
-  window.addEventListener('gh-progress-loaded', () => {
-    hydrate();
-    render();
+  window.addEventListener('DOMContentLoaded', () => render());
+  window.addEventListener('gh-auth-ready', () => hydrate());
+  window.addEventListener('gh-progress-loaded', () => hydrate());
+  window.addEventListener('gh-streak-remote', (e) => hydrate(e.detail?.streak));
+  // Re-check when the app comes back to the foreground (e.g. phone left open overnight).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') render();
   });
 })();
